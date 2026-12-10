@@ -83,9 +83,16 @@ export function createApp(options?: CreateAppOptions): HttpApp {
     maxCallsPerSession: env.HYDROGEN_SESSION_CAP,
     logger,
     budgetHook: {
-      canSpend: () => budget.canSpend('hydrogen_calls').allowed,
-      record: () => {
-        budget.record('hydrogen_calls');
+      canSpend: (meta) =>
+        budget.canSpend(
+          'hydrogen_calls',
+          meta?.sessionId ? { sessionId: meta.sessionId } : undefined,
+        ).allowed,
+      record: (meta) => {
+        budget.record(
+          'hydrogen_calls',
+          meta?.sessionId ? { sessionId: meta.sessionId } : undefined,
+        );
       },
     },
   });
@@ -106,8 +113,11 @@ export function createApp(options?: CreateAppOptions): HttpApp {
   const app: HttpApp = new Hono();
 
   // Request ID, structured logging, and security headers
+  const VALID_REQUEST_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
   app.use('*', async (c, next) => {
-    const requestId = c.req.header('x-request-id') ?? crypto.randomUUID();
+    const rawReqId = c.req.header('x-request-id');
+    const requestId =
+      rawReqId !== undefined && VALID_REQUEST_ID_RE.test(rawReqId) ? rawReqId : crypto.randomUUID();
     c.set('requestId', requestId);
     const startMs = Date.now();
 
@@ -120,10 +130,13 @@ export function createApp(options?: CreateAppOptions): HttpApp {
     c.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()');
     c.header(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self' https://maps.googleapis.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://*.tile.openstreetmap.org https://maps.gstatic.com https://maps.googleapis.com; connect-src 'self' https://maps.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+      "default-src 'self'; script-src 'self' https://maps.googleapis.com https://maps.gstatic.com; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://maps.gstatic.com https://maps.googleapis.com; connect-src 'self' https://maps.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
     );
 
     if (c.req.path.startsWith('/api/')) {
+      if (!c.req.path.endsWith('/stream')) {
+        c.header('Cache-Control', 'no-store');
+      }
       logger.info('http.request', {
         requestId,
         method: c.req.method,

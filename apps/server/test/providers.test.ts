@@ -41,7 +41,7 @@ describe('OpenMeteoClient', () => {
 
     expect(OPENMETEO_ATTRIBUTION).toBe('Weather data by Open-Meteo.com');
     expect(forecast).toHaveLength(4);
-    expect(forecast[0]?.cellId).toBe('north');
+    expect(forecast[0]?.cellId).toBe('cell-north');
     expect(forecast[0]?.stale).toBe(false);
     expect(forecast[0]?.hourlyForecast?.length).toBeGreaterThan(0);
 
@@ -197,6 +197,36 @@ describe('ClefClient', () => {
         model: 'clef',
         state: {},
         questions: { q: sampleQuestions.musi__closure },
+      }),
+    ).rejects.toMatchObject({ code: 'schema', provider: 'clef' } satisfies Partial<ProviderError>);
+
+    const badChoiceFetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: {
+              answers: {
+                storm_phase: { type: 'choice', choice: 'hallucinated_option', confidence: 0.9 },
+              },
+            },
+          }),
+          { status: 200 },
+        ),
+      ),
+    ) as unknown as typeof fetch;
+
+    const clientBadChoice = new ClefClient({
+      accountId: 'acc',
+      apiToken: 'ok',
+      fetchFn: badChoiceFetch,
+    });
+
+    await expect(
+      clientBadChoice.run({
+        model: 'clef',
+        state: {},
+        questions: { storm_phase: sampleQuestions.storm_phase },
       }),
     ).rejects.toMatchObject({ code: 'schema', provider: 'clef' } satisfies Partial<ProviderError>);
   });

@@ -250,6 +250,11 @@ describe('DecisionEngine', () => {
     const resRules = await engineRules.decide(makeRequest());
     expect(resRules.provider).toBe('rules');
     expect(resRules.answers.musi__danger).toMatchObject({ type: 'score', level: 3 });
+
+    // Tier 4 rules fallback must NOT poison the 30-min cache across calls
+    const resRules2 = await engineRules.decide(makeRequest());
+    expect(resRules2.cached).toBe(false);
+    expect(resRules2.provider).toBe('rules');
   });
 
   it('returns recorded fixture when stateHash matches data/clef-recorded', async () => {

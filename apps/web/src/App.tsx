@@ -24,6 +24,7 @@ export function App() {
   const activeMobileTab = useSwarmStore((s) => s.activeMobileTab);
   const setActiveMobileTab = useSwarmStore((s) => s.setActiveMobileTab);
   const lastError = useSwarmStore((s) => s.lastError);
+  const clearError = useSwarmStore((s) => s.clearError);
 
   useEffect(() => {
     void initSession(mode);
@@ -45,6 +46,12 @@ export function App() {
           role="alert"
           aria-live="polite"
           style={{
+            position: 'relative',
+            zIndex: 1300,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '0.5rem',
             padding: '0.5rem 0.75rem',
             borderRadius: 'var(--radius-sm)',
             background: 'var(--status-crit-bg)',
@@ -53,7 +60,15 @@ export function App() {
             fontSize: '0.84rem',
           }}
         >
-          {lastError}
+          <span>{lastError}</span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-label="Dismiss error"
+            onClick={clearError}
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
 
@@ -75,7 +90,10 @@ export function App() {
       </nav>
 
       <main id="main-content" className="app-main" tabIndex={-1}>
-        <div className={activeMobileTab === 'swarm' ? '' : 'mobile-hidden'}>
+        <div
+          className={activeMobileTab === 'swarm' ? '' : 'mobile-hidden'}
+          style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
+        >
           <SwarmPanel />
         </div>
 
@@ -87,7 +105,10 @@ export function App() {
           <WeatherCharts />
         </div>
 
-        <div className={activeMobileTab === 'dispatch' ? '' : 'mobile-hidden'}>
+        <div
+          className={activeMobileTab === 'dispatch' ? '' : 'mobile-hidden'}
+          style={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
+        >
           <DispatchBoard />
         </div>
         <div className={`app-timeline${activeMobileTab === 'timeline' ? '' : ' mobile-hidden'}`}>

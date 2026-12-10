@@ -101,14 +101,18 @@ export function FleetTab({ panelId, tabId, vehicles, routesById, hazards }: Flee
                       <VehicleStateBadge state={v.state} />
                     </td>
                     <td>
-                      {String(Math.round(v.progressM))} m
-                      {route ? ` / ${String(Math.round(route.distanceM))} m` : ''}
+                      {(v.progressM / 1000).toFixed(2)} km
+                      {route ? ` / ${(route.distanceM / 1000).toFixed(2)} km` : ''}
                     </td>
                     <td>
                       {route ? (
                         <span
                           className={`badge ${
-                            route.variant === 'detour' ? 'badge-warn' : 'badge-ok'
+                            route.hazardsHit.length > 0
+                              ? 'badge-crit'
+                              : route.variant === 'detour'
+                                ? 'badge-info'
+                                : 'badge-ok'
                           }`}
                         >
                           {route.variant}

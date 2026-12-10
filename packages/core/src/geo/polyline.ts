@@ -2,8 +2,9 @@ import type { LatLng } from '../schemas/geo.js';
 import { bearingDeg, haversineM } from './distance.js';
 
 function encodeSignedValue(num: number): string {
-  let sgnNum = Math.round(num * 1e5) << 1;
-  if (num < 0) {
+  const scaled = Math.round(num * 1e5);
+  let sgnNum = scaled << 1;
+  if (scaled < 0) {
     sgnNum = ~sgnNum;
   }
 
@@ -141,7 +142,7 @@ export function interpolateAlong(points: readonly LatLng[], distanceM: number): 
     const segLen = haversineM(a, b);
     const heading = bearingDeg(a, b);
 
-    if (traversed + segLen >= targetM) {
+    if (traversed + segLen > targetM) {
       const ratio = segLen <= 0 ? 0 : (targetM - traversed) / segLen;
       return {
         point: {

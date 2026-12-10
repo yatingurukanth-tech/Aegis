@@ -133,6 +133,13 @@ export function normalizeProviderAnswer(
         `Invalid choice answer for "${questionId}": ${parsed.error.message}`,
       );
     }
+    if (!Object.prototype.hasOwnProperty.call(spec.criteria, parsed.data.choice)) {
+      throw new ProviderError(
+        'schema',
+        provider,
+        `Choice "${parsed.data.choice}" for "${questionId}" is not in allowed criteria`,
+      );
+    }
     const probs = parsed.data.probabilities ?? {
       [parsed.data.choice]: parsed.data.confidence ?? 1,
     };
@@ -164,6 +171,9 @@ export function normalizeProviderAnswer(
 
   if (Array.isArray(parsed.data.probabilities)) {
     probs = parsed.data.probabilities.slice(0, criteriaLen).map(clamp01);
+    while (probs.length < criteriaLen) {
+      probs.push(0);
+    }
   } else if (parsed.data.probabilities && typeof parsed.data.probabilities === 'object') {
     const probMap = parsed.data.probabilities;
     probs = spec.criteria.map((label, idx) => {
@@ -282,6 +292,9 @@ export class ClefClient {
     });
 
     const envelopeCheck = CloudflareEnvelopeSchema.safeParse(res.data);
+    if (envelopeCheck.success && envelopeCheck.data.success === false) {
+      throw new ProviderError('upstream_5xx', req.model, 'Clef API returned success=false');
+    }
     const unwrapped =
       envelopeCheck.success && envelopeCheck.data.result !== undefined
         ? envelopeCheck.data.result

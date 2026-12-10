@@ -13,12 +13,18 @@ import {
   MAP_VIEW_H,
   MAP_VIEW_W,
   type GoogleMapInstance,
+  type GoogleMapOverlay,
   type Point,
   getGoogleNamespace,
 } from './map/mapGeometry.js';
 import { MapInspectorBar } from './map/MapInspectorBar.js';
 import { TacticalSvgMap } from './map/TacticalSvgMap.js';
 import { useVehicleInterpolation } from './map/useVehicleInterpolation.js';
+
+function LiveTacticalSvgMap(props: Omit<Parameters<typeof TacticalSvgMap>[0], 'displayLocs'>) {
+  const displayLocs = useVehicleInterpolation(props.vehicles);
+  return <TacticalSvgMap {...props} displayLocs={displayLocs} />;
+}
 
 /**
  * Interactive Hyderabad tactical map rendering Google Maps JS when configured,
@@ -37,6 +43,7 @@ export function MapCanvas() {
 
   const shouldUseGoogleMaps =
     Boolean(config.mapsKey) && config.mapProvider !== 'leaflet' && gmapsState !== 'error';
+  const showGoogleMaps = shouldUseGoogleMaps && gmapsState === 'ready';
 
   useEffect(() => {
     const mapsKey = config.mapsKey;
@@ -108,7 +115,6 @@ export function MapCanvas() {
     };
   }, [config.mapsKey, config.mapProvider]);
 
-  const displayLocs = useVehicleInterpolation(snapshot?.vehicles);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
 
@@ -128,6 +134,81 @@ export function MapCanvas() {
   const vehicles: Vehicle[] = snapshot?.vehicles ?? [];
   const routes: RoutePlan[] = snapshot?.routes ?? [];
 
+  // Sync live hazards, routes, depots, camps, and fleet markers onto Google Maps when active
+  useEffect(() => {
+    if (!showGoogleMaps || !gmapInstanceRef.current) return;
+    const maps = getGoogleNamespace()?.maps;
+    if (!maps) return;
+    const map = gmapInstanceRef.current;
+    const overlays: GoogleMapOverlay[] = [];
+
+    if (maps.Polygon) {
+      for (const h of hazards) {
+        const poly = new maps.Polygon({
+          map,
+          paths: h.polygon,
+          strokeColor: h.level >= 3 ? '#ef4444' : '#f59e0b',
+          strokeOpacity: 0.9,
+          strokeWeight: 2,
+          fillColor: h.level >= 3 ? '#ef4444' : '#f59e0b',
+          fillOpacity: 0.25,
+        });
+        poly.addListener?.('click', () => {
+          selectEntity({ kind: 'zone', id: h.zoneId });
+        });
+        overlays.push(poly);
+      }
+    }
+
+    if (maps.Polyline) {
+      for (const r of routes) {
+        if (r.polyline.length < 2) continue;
+        const line = new maps.Polyline({
+          map,
+          path: r.polyline,
+          strokeColor: r.variant === 'detour' ? '#38bdf8' : '#94a3b8',
+          strokeOpacity: 0.9,
+          strokeWeight: r.variant === 'detour' ? 4 : 2,
+        });
+        overlays.push(line);
+      }
+    }
+
+    if (maps.Marker) {
+      for (const d of depots) {
+        const m = new maps.Marker({ map, position: d.loc, title: `Depot: ${d.name}` });
+        m.addListener?.('click', () => {
+          selectEntity({ kind: 'depot', id: d.id });
+        });
+        overlays.push(m);
+      }
+      for (const c of camps) {
+        const m = new maps.Marker({ map, position: c.loc, title: `Camp: ${c.name}` });
+        m.addListener?.('click', () => {
+          selectEntity({ kind: 'camp', id: c.id });
+        });
+        overlays.push(m);
+      }
+      for (const v of vehicles) {
+        const m = new maps.Marker({
+          map,
+          position: v.loc,
+          title: `${v.id} (${v.state})`,
+        });
+        m.addListener?.('click', () => {
+          selectEntity({ kind: 'vehicle', id: v.id });
+        });
+        overlays.push(m);
+      }
+    }
+
+    return () => {
+      for (const overlay of overlays) {
+        overlay.setMap(null);
+      }
+    };
+  }, [showGoogleMaps, hazards, routes, depots, camps, vehicles, selectEntity]);
+
   return (
     <section
       className="panel"
@@ -138,7 +219,7 @@ export function MapCanvas() {
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <h2 className="panel-title">Hyderabad Corridor Map</h2>
           <span className="badge badge-info">
-            {shouldUseGoogleMaps && gmapsState === 'ready' ? 'GOOGLE MAPS' : 'VECTOR / OSM'}
+            {showGoogleMaps ? 'GOOGLE MAPS' : 'TACTICAL VECTOR'}
           </span>
           {hazards.length > 0 && (
             <span className="badge badge-crit">
@@ -148,7 +229,7 @@ export function MapCanvas() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-          {!shouldUseGoogleMaps && (
+          {!showGoogleMaps && (
             <>
               <button
                 type="button"
@@ -209,10 +290,16 @@ export function MapCanvas() {
           <div
             ref={gmapContainerRef}
             data-testid="google-map-container"
-            style={{ width: '100%', height: '100%', minBlockSize: '360px' }}
+            style={{
+              display: showGoogleMaps ? 'block' : 'none',
+              width: '100%',
+              height: '100%',
+              minBlockSize: '360px',
+            }}
           />
-        ) : (
-          <TacticalSvgMap
+        ) : null}
+        {!showGoogleMaps ? (
+          <LiveTacticalSvgMap
             viewBox={viewBox}
             zoom={zoom}
             pan={pan}
@@ -225,11 +312,10 @@ export function MapCanvas() {
             depots={depots}
             camps={camps}
             vehicles={vehicles}
-            displayLocs={displayLocs}
             selectedEntity={selectedEntity}
             onSelectEntity={selectEntity}
           />
-        )}
+        ) : null}
 
         <div
           style={{
@@ -277,7 +363,11 @@ export function MapCanvas() {
               Detour
             </span>
           </div>
-          <span>Hyderabad Corridor · © OpenStreetMap contributors</span>
+          <span>
+            {showGoogleMaps
+              ? 'Hyderabad Corridor · Google Maps'
+              : 'Hyderabad Corridor · Tactical Vector Grid'}
+          </span>
         </div>
       </div>
 

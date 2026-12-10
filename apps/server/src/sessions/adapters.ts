@@ -158,7 +158,7 @@ export function createServerBriefPort(hydrogen: HydrogenClient, sessionId: strin
         risks: res.risks,
         nextActions: res.nextActions,
         generatedSim: world.simTimeS,
-        source: res.source === 'cached' ? 'template' : res.source,
+        source: res.source === 'cached' ? 'gemini-4-hydrogen' : res.source,
       };
     },
 

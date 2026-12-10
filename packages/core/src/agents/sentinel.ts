@@ -32,7 +32,7 @@ export class SentinelAgent implements Agent {
 
   async onEvent(event: AgentEvent, ctx: AgentContext): Promise<void> {
     if (event.type === 'weather.updated') {
-      await this.evaluate(ctx.getWorld(), ctx, true);
+      await this.evaluate(ctx.getWorld(), ctx);
     }
   }
 
@@ -45,15 +45,12 @@ export class SentinelAgent implements Agent {
 
     const interval = maxRain >= 5 ? 60 : 300;
     if (elapsed >= interval) {
-      await this.evaluate(world, ctx, false);
+      await this.evaluate(world, ctx);
     }
   }
 
-  private async evaluate(
-    world: WorldSnapshot,
-    ctx: AgentContext,
-    _fromWeatherEvent: boolean,
-  ): Promise<void> {
+  private async evaluate(world: WorldSnapshot, ctx: AgentContext): Promise<void> {
+    const prevEvalSimS = this.lastEvalSimS;
     this.lastEvalSimS = world.simTimeS;
 
     ctx.dispatch({
@@ -66,8 +63,20 @@ export class SentinelAgent implements Agent {
       },
     });
 
-    const zones = world.zones.slice(0, 12);
-    if (zones.length === 0) return;
+    const zones = world.zones;
+    if (zones.length === 0) {
+      ctx.dispatch({
+        type: 'update_agent_card',
+        card: {
+          id: this.id,
+          name: this.name,
+          status: 'idle',
+          lastSummary: 'No zones configured',
+          updatedSim: world.simTimeS,
+        },
+      });
+      return;
+    }
 
     const questions: Record<string, QuestionSpec> = {};
     const safeDefaults: Record<string, unknown> = {};
@@ -110,8 +119,8 @@ export class SentinelAgent implements Agent {
         instructions: `Should relief vehicles be barred from ${zone.name} corridor now?`,
       };
 
-      safeDefaults[dangerQ] = Math.max(rLevel, 2);
-      safeDefaults[closureQ] = true;
+      safeDefaults[dangerQ] = rLevel;
+      safeDefaults[closureQ] = rLevel >= 2;
 
       const probs = [0.05, 0.05, 0.05, 0.05, 0.05];
       probs[rLevel] = 0.8;
@@ -190,8 +199,17 @@ export class SentinelAgent implements Agent {
       const danger = Math.max(0, Math.min(4, rawDanger)) as DangerLevel;
       const closureP = closureAns?.type === 'noul' ? closureAns.p : rLevel >= 2 ? 0.8 : 0.2;
 
-      // Activation requires closure p >= 0.70 AND rules level >= 1
-      const shouldActivate = closureP >= 0.7 && rLevel >= 1;
+      const prevState = world.zoneStates[zone.id];
+      const activeManualHazard = world.hazards.some(
+        (h) => h.zoneId === zone.id && h.clearedSim === undefined && h.manual === true,
+      );
+      if (activeManualHazard) {
+        this.hysteresis.set(zone.id, { active: true, belowStreak: 0 });
+      } else if (prevState && !prevState.closure && prevState.updatedSim > prevEvalSimS) {
+        this.hysteresis.set(zone.id, { active: false, belowStreak: 0 });
+      }
+      // Activation requires closure p >= 0.70 AND rules level >= 1 (or active manual hazard)
+      const shouldActivate = activeManualHazard || (closureP >= 0.7 && rLevel >= 1);
       const prevHyst = this.hysteresis.get(zone.id) ?? { active: false, belowStreak: 0 };
       const nextHyst = stepHysteresis(prevHyst, shouldActivate);
       this.hysteresis.set(zone.id, {
@@ -199,13 +217,14 @@ export class SentinelAgent implements Agent {
         belowStreak: nextHyst.belowStreak,
       });
 
+      const hasRiverMetric = zone.kind === 'river' || zone.kind === 'nala' || zone.kind === 'lake';
       const nextZoneState: ZoneState = {
         zoneId: zone.id,
         rainMmH: obs?.rainMmH ?? 0,
         rain3hMm: obs?.rainNext3hMm ?? 0,
         rain24hMm: obs?.rain24hMm ?? 0,
         windKph: obs?.windKph ?? 10,
-        dischargeRatio: zone.kind === 'river' ? world.riverObs?.dischargeRatio : undefined,
+        dischargeRatio: hasRiverMetric ? world.riverObs?.dischargeRatio : undefined,
         danger,
         dangerProbs: dangerAns?.type === 'score' ? dangerAns.probs : undefined,
         closure: nextHyst.active,
@@ -263,7 +282,12 @@ export class SentinelAgent implements Agent {
       });
     }
 
-    const stormConf = stormAns?.confidence ?? 0.8;
+    let minConfidence = stormAns?.confidence ?? 0.8;
+    for (const ans of Object.values(result.answers)) {
+      if (ans.confidence < minConfidence) {
+        minConfidence = ans.confidence;
+      }
+    }
     ctx.dispatch({
       type: 'update_agent_card',
       card: {
@@ -275,8 +299,8 @@ export class SentinelAgent implements Agent {
         lastProvider: result.provider,
         lastCached: result.cached,
         lastLatencyMs: result.latencyMs,
-        lastConfidence: stormConf,
-        updatedSim: world.simTimeS,
+        lastConfidence: minConfidence,
+        updatedSim: ctx.getWorld().simTimeS,
       },
     });
   }

@@ -42,7 +42,7 @@ function decodeRequestPath(rawPath: string): string | null {
   }
 }
 
-function hasSuspiciousPath(rawPath: string, rawUrl: string): boolean {
+function hasSuspiciousPath(rawPath: string): boolean {
   let current = rawPath;
   for (let round = 0; round < 2; round += 1) {
     const decoded = decodeRequestPath(current);
@@ -59,7 +59,7 @@ function hasSuspiciousPath(rawPath: string, rawUrl: string): boolean {
     current = decoded;
   }
 
-  return /%2e/i.test(rawUrl) || /%5c/i.test(rawUrl) || /%00/i.test(rawUrl);
+  return /%2e/i.test(rawPath) || /%5c/i.test(rawPath) || /%00/i.test(rawPath);
 }
 
 function resolveSafeAssetPath(webDistDir: string, reqPath: string): string | null {
@@ -85,7 +85,12 @@ function resolveSafeAssetPath(webDistDir: string, reqPath: string): string | nul
 
   const candidate = path.resolve(rootResolved, relativeReqPath);
   const relCheck = path.relative(rootResolved, candidate);
-  if (relCheck.length === 0 || relCheck.startsWith('..') || path.isAbsolute(relCheck)) {
+  if (
+    relCheck.length === 0 ||
+    relCheck === '..' ||
+    relCheck.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relCheck)
+  ) {
     return null;
   }
 
@@ -101,7 +106,12 @@ function resolveSafeAssetPath(webDistDir: string, reqPath: string): string | nul
   const realRoot = realpathSync(rootResolved);
   const realCandidate = realpathSync(candidate);
   const realRel = path.relative(realRoot, realCandidate);
-  if (realRel.length === 0 || realRel.startsWith('..') || path.isAbsolute(realRel)) {
+  if (
+    realRel.length === 0 ||
+    realRel === '..' ||
+    realRel.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(realRel)
+  ) {
     return null;
   }
 
@@ -138,7 +148,7 @@ export function registerStaticWeb(app: HttpApp, explicitDir?: string): void {
       return next();
     }
 
-    if (hasSuspiciousPath(reqPath, c.req.url)) {
+    if (hasSuspiciousPath(reqPath)) {
       return errorJson(c, 404, 'NOT_FOUND', 'Route not found');
     }
 

@@ -44,13 +44,13 @@ interface ProbabilitySummary {
   pct: number;
 }
 
-function getLatestAgentEvent(
+function getLatestAgentDecisionEvent(
   events: readonly AgentEvent[],
   agentId: AgentId,
 ): AgentEvent | undefined {
   for (let i = events.length - 1; i >= 0; i -= 1) {
     const evt = events[i];
-    if (evt !== undefined && evt.agent === agentId) {
+    if (evt !== undefined && evt.agent === agentId && evt.decisionId !== undefined) {
       return evt;
     }
   }
@@ -172,8 +172,16 @@ export function SwarmPanel(): ReactElement {
         style={{ display: 'flex', flexDirection: 'column', gap: 'var(--gap-sm)' }}
       >
         {AGENTS.map((agent) => {
-          const latestEvent = getLatestAgentEvent(events, agent.id);
-          const decisionId = latestEvent?.decisionId;
+          let latestEvent: AgentEvent | undefined;
+          for (let i = events.length - 1; i >= 0; i -= 1) {
+            const evt = events[i];
+            if (evt !== undefined && evt.agent === agent.id) {
+              latestEvent = evt;
+              break;
+            }
+          }
+          const latestDecisionEvt = getLatestAgentDecisionEvent(events, agent.id);
+          const decisionId = latestEvent?.decisionId ?? latestDecisionEvt?.decisionId;
           const decision =
             decisionId !== undefined && snapshot !== null
               ? snapshot.decisions[decisionId]
@@ -183,20 +191,9 @@ export function SwarmPanel(): ReactElement {
           const canInspect = decisionId !== undefined;
 
           return (
-            <button
+            <article
               key={agent.id}
-              type="button"
-              disabled={!canInspect}
-              onClick={() => {
-                if (decisionId !== undefined) {
-                  inspectDecision(decisionId);
-                }
-              }}
-              aria-label={
-                canInspect
-                  ? `${agent.name} — ${status.label}. Inspect decision ${decisionId}`
-                  : `${agent.name} — ${status.label}. No decision available`
-              }
+              aria-label={`${agent.name} — ${status.label}`}
               style={{
                 display: 'flex',
                 flexDirection: 'column',
@@ -208,10 +205,6 @@ export function SwarmPanel(): ReactElement {
                 border: '1px solid var(--border-subtle)',
                 borderRadius: 'var(--radius-md)',
                 color: 'var(--text-primary)',
-                fontFamily: 'inherit',
-                cursor: canInspect ? 'pointer' : 'default',
-                opacity: 1,
-                transition: 'border-color 120ms ease, background-color 120ms ease',
               }}
             >
               <div
@@ -231,10 +224,26 @@ export function SwarmPanel(): ReactElement {
                     {agent.role}
                   </div>
                 </div>
-                <span className={status.badgeClass}>
-                  {status.icon}
-                  <span>{status.label}</span>
-                </span>
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flexShrink: 0 }}
+                >
+                  <span className={status.badgeClass}>
+                    {status.icon}
+                    <span>{status.label}</span>
+                  </span>
+                  {canInspect ? (
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => {
+                        inspectDecision(decisionId);
+                      }}
+                      aria-label={`Inspect ${agent.name} decision ${decisionId}`}
+                    >
+                      Inspect
+                    </button>
+                  ) : null}
+                </div>
               </div>
 
               <div
@@ -358,7 +367,7 @@ export function SwarmPanel(): ReactElement {
                   </div>
                 </div>
               )}
-            </button>
+            </article>
           );
         })}
       </div>

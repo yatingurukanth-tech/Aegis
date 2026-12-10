@@ -17,7 +17,7 @@ export function advanceClock(
   dtRealS: number,
   mode: AppMode,
 ): { clock: SimClock; dtSimS: number } {
-  if (clock.paused || dtRealS <= 0) {
+  if (clock.paused || !Number.isFinite(dtRealS) || dtRealS <= 0) {
     return { clock, dtSimS: 0 };
   }
 

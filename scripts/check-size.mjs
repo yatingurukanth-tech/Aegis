@@ -5,6 +5,7 @@ import path from 'node:path';
 
 const MAX_TRACKED_BYTES = 5 * 1024 * 1024; // 5 MB (P2 limit)
 const MAX_GIT_BYTES = 8 * 1024 * 1024; // 8 MB (P2 limit)
+const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10 MB (PromptWars hard cap)
 const MAX_DATA_FILE_BYTES = 300 * 1024; // 300 KB (AGENTS.md limit)
 
 const FORBIDDEN_PATH_RE = /(^|\/)(node_modules|dist|coverage)(\/|$)|(^|\/)\.env(?!\.example$)/;
@@ -78,6 +79,9 @@ function main() {
   }
   if (gitBytes > MAX_GIT_BYTES) {
     errors.push(`.git directory exceeds 8 MB limit: ${formatMb(gitBytes)}`);
+  }
+  if (trackedBytes + gitBytes >= MAX_TOTAL_BYTES) {
+    errors.push(`Combined repo size must stay < 10 MB: ${formatMb(trackedBytes + gitBytes)}`);
   }
 
   if (errors.length > 0) {

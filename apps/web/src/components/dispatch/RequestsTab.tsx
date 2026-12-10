@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from 'react';
 import { formatItemsSummary } from '../../lib/formatters.js';
+import { useSwarmStore } from '../../store/useSwarmStore.js';
 import type {
   Camp,
   ReliefRequest,
@@ -88,10 +89,15 @@ export function RequestsTab({
       priority,
       items,
       ...(trimmedNote.length > 0 ? { note: trimmedNote } : {}),
+    }).then(() => {
+      const err = useSwarmStore.getState().lastError;
+      if (err) {
+        setFormFeedback(err);
+      } else {
+        setNote('');
+        setFormFeedback(`Submitted ${priority} relief request for ${effectiveCampId}.`);
+      }
     });
-
-    setNote('');
-    setFormFeedback(`Queued ${priority} relief request for ${effectiveCampId}.`);
   };
 
   return (

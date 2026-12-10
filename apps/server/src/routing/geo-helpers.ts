@@ -18,11 +18,10 @@ export {
   segmentsIntersect,
 };
 
-export function toRad(deg: number): number {
-  return (deg * Math.PI) / 180;
-}
-
 export function polygonCentroid(polygon: Polygon): LatLng {
+  if (polygon.length === 0) {
+    return { lat: 0, lng: 0 };
+  }
   let latSum = 0;
   let lngSum = 0;
   for (const pt of polygon) {

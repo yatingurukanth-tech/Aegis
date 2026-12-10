@@ -44,12 +44,20 @@ export interface GoogleMapInstance {
   setZoom: (zoom: number) => void;
 }
 
+export interface GoogleMapOverlay {
+  setMap: (map: GoogleMapInstance | null) => void;
+  addListener?: (eventName: string, handler: () => void) => void;
+}
+
 export interface GoogleMapsNamespace {
   maps?: {
     Map?: new (
       el: HTMLElement,
       opts: { center: LatLng; zoom: number; mapTypeId?: string },
     ) => GoogleMapInstance;
+    Polygon?: new (opts: Record<string, unknown>) => GoogleMapOverlay;
+    Polyline?: new (opts: Record<string, unknown>) => GoogleMapOverlay;
+    Marker?: new (opts: Record<string, unknown>) => GoogleMapOverlay;
   };
 }
 

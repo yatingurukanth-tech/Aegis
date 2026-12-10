@@ -21,7 +21,17 @@ export function applyOfflineCommand(
   } else if (cmd.type === 'set_rain') {
     const nextStates = { ...snapshot.zoneStates };
     for (const [k, zs] of Object.entries(nextStates)) {
-      nextStates[k] = { ...zs, rainMmH: cmd.rainMmH };
+      const danger =
+        cmd.rainMmH >= 40
+          ? 4
+          : cmd.rainMmH >= 28
+            ? 3
+            : cmd.rainMmH >= 15
+              ? 2
+              : cmd.rainMmH >= 5
+                ? 1
+                : 0;
+      nextStates[k] = { ...zs, rainMmH: cmd.rainMmH, danger, closure: danger >= 2 };
     }
     set({ snapshot: { ...snapshot, zoneStates: nextStates } });
   } else if (cmd.type === 'inject_hazard') {
@@ -88,15 +98,28 @@ export function applyOfflineCommand(
     });
   } else {
     // resolve_override
+    const targetOverride = snapshot.overrides.find((o) => o.id === cmd.overrideId);
     const nextOverrides = snapshot.overrides.map((o) =>
       o.id === cmd.overrideId ? { ...o, status: cmd.resolution, resolvedBy: state.role } : o,
     );
     const nextVehicles = snapshot.vehicles.map((v) =>
-      v.state === 'holding' && cmd.resolution === 'approved'
+      v.state === 'holding' &&
+      cmd.resolution === 'approved' &&
+      (targetOverride === undefined ||
+        v.orderId === undefined ||
+        snapshot.orders.some(
+          (o) => o.id === v.orderId && o.decisionId === targetOverride.decisionId,
+        ))
         ? { ...v, state: 'enroute' as const }
         : v,
     );
-    set({ snapshot: { ...snapshot, overrides: nextOverrides, vehicles: nextVehicles } });
+    set({
+      snapshot: {
+        ...snapshot,
+        overrides: nextOverrides,
+        vehicles: nextVehicles,
+      },
+    });
     state.applyAgentEvent({
       id: `evt-ovr-${String(Date.now())}`,
       seq: state.events.length + 1,

@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react';
+import { providerBadgeClass } from '../lib/formatters.js';
 import { useSwarmStore } from '../store/useSwarmStore.js';
 import type { AppMode, DecisionProvider } from '../types/contracts.js';
 import { IconAlert, IconCheck, IconPause, IconPlay, IconShield } from './Icons.js';
@@ -13,14 +14,13 @@ const SPEED_OPTIONS: ReadonlyArray<1 | 2 | 4> = [1, 2, 4];
 const PROVIDER_LEGEND: ReadonlyArray<{
   id: DecisionProvider;
   label: string;
-  badgeClass: string;
 }> = [
-  { id: 'clef-flash', label: 'clef-flash', badgeClass: 'badge-info' },
-  { id: 'clef', label: 'clef', badgeClass: 'badge-ok' },
-  { id: 'gemini-decision-1', label: 'gemini-decision-1', badgeClass: 'badge-watch' },
-  { id: 'rules', label: 'rules', badgeClass: 'badge-warn' },
-  { id: 'recorded', label: 'recorded', badgeClass: '' },
-  { id: 'cached', label: 'cached', badgeClass: '' },
+  { id: 'clef-flash', label: 'clef-flash' },
+  { id: 'clef', label: 'clef' },
+  { id: 'gemini-decision-1', label: 'gemini-decision-1' },
+  { id: 'rules', label: 'rules' },
+  { id: 'recorded', label: 'recorded' },
+  { id: 'cached', label: 'cached' },
 ];
 
 export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
@@ -172,7 +172,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
                 onChange={handleScenarioChange}
                 className="field-control"
                 style={{
-                  minBlockSize: '26px',
+                  minBlockSize: '30px',
                   padding: '0.15rem 0.45rem',
                   fontSize: '0.78rem',
                   fontWeight: 600,
@@ -188,6 +188,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
               >
                 <button
                   type="button"
+                  disabled={snapshot === null}
                   className={`btn btn-sm ${running ? 'btn-primary' : ''}`}
                   aria-label={running ? 'Pause simulation' : 'Play simulation'}
                   onClick={() => {
@@ -202,6 +203,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
                   <button
                     key={spd}
                     type="button"
+                    disabled={snapshot === null}
                     className={`btn btn-sm ${currentSpeed === spd ? 'btn-primary' : ''}`}
                     aria-pressed={currentSpeed === spd}
                     onClick={() => {
@@ -214,6 +216,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
 
                 <button
                   type="button"
+                  disabled={snapshot === null}
                   className="btn btn-sm"
                   onClick={() => {
                     void sendCommand({ type: 'reset' });
@@ -356,7 +359,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
           {PROVIDER_LEGEND.map((p) => (
             <span
               key={p.id}
-              className={`badge ${p.badgeClass}`.trim()}
+              className={providerBadgeClass(p.id)}
               style={{
                 borderRadius: 'var(--radius-sm)',
                 fontWeight: 500,

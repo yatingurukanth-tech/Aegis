@@ -89,12 +89,35 @@ export class CommanderAgent implements Agent {
 
   private selectVehicleForOrder(order: PurchaseOrder, world: WorldSnapshot): Vehicle | undefined {
     const primaryDepotId = order.lines[0]?.depotId;
-    const idleFleet = world.fleet.filter((v) => v.state === 'idle');
-    if (idleFleet.length === 0) return undefined;
+    const pool = world.fleet.filter((v) => v.state === 'idle');
+    // Recycle delivered vehicles only after all idle fleet capacity is committed
+    const candidates = pool.length > 0 ? pool : world.fleet.filter((v) => v.state === 'delivered');
+    if (candidates.length === 0) return undefined;
 
-    const atDepot = idleFleet.find((v) => v.homeDepotId === primaryDepotId);
-    if (atDepot !== undefined) return atDepot;
-    return idleFleet[0];
+    const orderTotals: SupplyItems = {};
+    for (const line of order.lines) {
+      orderTotals[line.item] = (orderTotals[line.item] ?? 0) + line.qty;
+    }
+
+    const fitsCapacity = (v: Vehicle): boolean =>
+      Object.entries(orderTotals).every(
+        ([item, qty]) =>
+          qty <= 0 ||
+          (v.capacity[item as keyof SupplyItems] ?? 0) >= qty ||
+          Object.keys(v.capacity).includes(item),
+      );
+
+    const scoreVehicle = (v: Vehicle): number => {
+      let score = 0;
+      if (v.homeDepotId === primaryDepotId) score += 4;
+      if (fitsCapacity(v)) score += 2;
+      if ((orderTotals.generators ?? 0) > 0 && v.type === 'generator') score += 3;
+      if ((orderTotals.med_kits ?? 0) > 0 && v.type === 'medvan') score += 3;
+      if ((orderTotals.water_l ?? 0) > 0 && v.type === 'tanker') score += 2;
+      return score;
+    };
+
+    return [...candidates].sort((a, b) => scoreVehicle(b) - scoreVehicle(a))[0];
   }
 
   private async processOrder(
@@ -239,6 +262,7 @@ export class CommanderAgent implements Agent {
     };
 
     const decision = await ctx.decide(req);
+    const latestWorld = ctx.getWorld();
     const releaseAns = decision.answers.release;
     const needsHumanAns = decision.answers.needs_human;
     const releaseChoice = releaseAns?.type === 'choice' ? releaseAns.top : 'hold';
@@ -249,7 +273,9 @@ export class CommanderAgent implements Agent {
       (needsHumanAns?.type === 'noul' && needsHumanAns.p >= 0.7);
 
     if (needsHuman || releaseChoice === 'hold') {
-      const override: OverrideItem = {
+      // Reuse any OverrideItem already created by DecisionEngine/SessionManager for this decision
+      const existingOverride = latestWorld.overrides.find((o) => o.decisionId === decision.id);
+      const override: OverrideItem = existingOverride ?? {
         id: newId('ovr'),
         decisionId: decision.id,
         questionId: 'release',
@@ -260,30 +286,32 @@ export class CommanderAgent implements Agent {
         probs: releaseAns?.type === 'choice' ? releaseAns.probs : undefined,
         safeDefault: 'hold',
         status: 'pending',
-        createdSim: world.simTimeS,
+        createdSim: latestWorld.simTimeS,
       };
-      ctx.dispatch({ type: 'upsert_override', item: override });
+      if (existingOverride === undefined) {
+        ctx.dispatch({ type: 'upsert_override', item: override });
+        ctx.dispatch({
+          type: 'patch_kpis',
+          patch: { overridesTriggered: latestWorld.kpis.overridesTriggered + 1 },
+        });
+        ctx.emit({
+          agent: this.id,
+          type: 'override.requested',
+          summary: `Override requested for ${order.id} -> ${camp.name} (safe default: HOLD)`,
+          payload: {
+            overrideId: override.id,
+            orderId: order.id,
+            vehicleId: vehicle.id,
+            routeId: route.id,
+          },
+          parentId: parentEventId,
+          decisionId: decision.id,
+        });
+      }
       ctx.dispatch({ type: 'upsert_route', route });
       ctx.dispatch({
         type: 'upsert_order',
         order: { ...order, status: 'held' },
-      });
-      ctx.dispatch({
-        type: 'patch_kpis',
-        patch: { overridesTriggered: world.kpis.overridesTriggered + 1 },
-      });
-      ctx.emit({
-        agent: this.id,
-        type: 'override.requested',
-        summary: `Override requested for ${order.id} -> ${camp.name} (safe default: HOLD)`,
-        payload: {
-          overrideId: override.id,
-          orderId: order.id,
-          vehicleId: vehicle.id,
-          routeId: route.id,
-        },
-        parentId: parentEventId,
-        decisionId: decision.id,
       });
       ctx.dispatch({
         type: 'update_agent_card',
@@ -297,13 +325,22 @@ export class CommanderAgent implements Agent {
           lastCached: decision.cached,
           lastLatencyMs: decision.latencyMs,
           lastConfidence: releaseAns?.confidence,
-          updatedSim: world.simTimeS,
+          updatedSim: latestWorld.simTimeS,
         },
       });
       return;
     }
 
-    this.releaseVehicle(order, vehicle, route, camp.name, world, ctx, decision.id, parentEventId);
+    this.releaseVehicle(
+      order,
+      vehicle,
+      route,
+      camp.name,
+      latestWorld,
+      ctx,
+      decision.id,
+      parentEventId,
+    );
 
     ctx.dispatch({
       type: 'update_agent_card',
@@ -317,7 +354,7 @@ export class CommanderAgent implements Agent {
         lastCached: decision.cached,
         lastLatencyMs: decision.latencyMs,
         lastConfidence: releaseAns?.confidence,
-        updatedSim: world.simTimeS,
+        updatedSim: ctx.getWorld().simTimeS,
       },
     });
   }
@@ -406,6 +443,11 @@ export class CommanderAgent implements Agent {
     const override = world.overrides.find((o) => o.id === overrideId);
     if (override === undefined) return;
 
+    ctx.dispatch({
+      type: 'patch_kpis',
+      patch: { overridesResolved: world.kpis.overridesResolved + 1 },
+    });
+
     const orderId = event.payload.orderId;
     const order =
       typeof orderId === 'string'
@@ -421,19 +463,32 @@ export class CommanderAgent implements Agent {
           world.depots.find((d) => d.id === order.lines[0]?.depotId) ??
           world.depots.find((d) => d.id === vehicle.homeDepotId);
         if (depot !== undefined) {
-          const route = await ctx.routing.getBaselineRoute(depot.id, camp.id, depot.loc, camp.loc);
+          const activeHazards = world.hazards.filter((h) => h.clearedSim === undefined);
+          const safeRes = await ctx.routing.findSafeRoute({
+            vehicleId: vehicle.id,
+            fromId: depot.id,
+            toId: camp.id,
+            fromLoc: depot.loc,
+            toLoc: camp.loc,
+            activeHazards,
+          });
+          const route =
+            safeRes.routes[0] ??
+            (await ctx.routing.getBaselineRoute(depot.id, camp.id, depot.loc, camp.loc));
           route.vehicleId = vehicle.id;
           this.releaseVehicle(
             order,
             vehicle,
             route,
             camp.name,
-            world,
+            ctx.getWorld(),
             ctx,
             override.decisionId,
             event.id,
           );
         }
+      } else {
+        this.dispatchedOrders.delete(order.id);
       }
     } else if (resolution === 'rejected') {
       for (const line of order.lines) {
@@ -453,6 +508,11 @@ export class CommanderAgent implements Agent {
         type: 'update_request_status',
         requestId: order.requestId,
         status: 'rejected',
+      });
+    } else if (resolution === 'held') {
+      ctx.dispatch({
+        type: 'upsert_order',
+        order: { ...order, status: 'held' },
       });
     }
 

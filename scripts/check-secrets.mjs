@@ -15,12 +15,12 @@ const SECRET_RULES = [
   { name: 'GitHub PAT', regex: /\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g },
   {
     name: 'Hardcoded Bearer token',
-    regex: /Bearer\s+(?!\$|<|your[_-]|example|token|dummy|test)[A-Za-z0-9._-]{24,}/g,
+    regex: /Bearer\s+(?!\$|<|your[_-]|example|token|dummy|test)[A-Za-z0-9._+/=-]{24,}/g,
   },
   {
     name: 'Hardcoded 40-char API token assignment',
     regex:
-      /(CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|GEMINI_API_KEY|MAPS_API_KEY|API_TOKEN|AUTH_TOKEN)\s*[:=]\s*['"]?[A-Za-z0-9_-]{32,}['"]?/g,
+      /(CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|GEMINI_API_KEY|MAPS_API_KEY|FIREBASE_TOKEN|PRIVATE_KEY|API_TOKEN|AUTH_TOKEN)\s*[:=]\s*['"]?[A-Za-z0-9_+/=-]{32,}['"]?/g,
   },
 ];
 
@@ -98,11 +98,17 @@ function main() {
   }
 
   if (includeHistory) {
+    let hasHead = false;
     try {
       execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { stdio: 'ignore' });
+      hasHead = true;
+    } catch {
+      hasHead = false;
+    }
+    if (hasHead) {
       const diffLog = execFileSync('git', ['log', '-p', '--all', '--no-color'], {
         encoding: 'utf8',
-        maxBuffer: 16 * 1024 * 1024,
+        maxBuffer: 32 * 1024 * 1024,
       });
       for (const rule of SECRET_RULES) {
         rule.regex.lastIndex = 0;
@@ -110,8 +116,6 @@ function main() {
           findings.push(`Git history matched ${rule.name}`);
         }
       }
-    } catch {
-      // No commits yet
     }
   }
 

@@ -1,3 +1,5 @@
+import { mulberry32 } from '../world/prng.js';
+
 interface CryptoProvider {
   readonly randomUUID?: (() => string) | undefined;
   readonly getRandomValues?: ((array: Uint8Array) => Uint8Array) | undefined;
@@ -18,14 +20,10 @@ function fillFallbackBytes(bytes: Uint8Array): void {
     return;
   }
 
-  fallbackCounter = (fallbackCounter + 1) & 0xffff;
-  const now = Date.now();
+  fallbackCounter = (fallbackCounter + 1) >>> 0;
+  const rng = mulberry32(0x9e3779b9 ^ fallbackCounter);
   for (let i = 0; i < bytes.length; i += 1) {
-    const randByte = Math.floor(Math.random() * 256);
-    const timeByte = Math.floor(now / Math.pow(256, i % 6)) & 0xff;
-    const countByte =
-      i === 0 ? fallbackCounter & 0xff : i === 1 ? (fallbackCounter >> 8) & 0xff : 0;
-    bytes[i] = (randByte ^ timeByte ^ countByte) & 0xff;
+    bytes[i] = Math.floor(rng() * 256) & 0xff;
   }
 }
 

@@ -6,6 +6,7 @@ import {
   type RiverObs,
   type WeatherCell,
   type WeatherCellObs,
+  SEED_WEATHER_CELLS,
 } from '@aegis/core';
 import { CircuitBreaker, ProviderError, fetchJson } from '../infra/index.js';
 
@@ -18,22 +19,7 @@ export const FLOOD_TTL_MS = 60 * 60 * 1000;
 export const STALE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_TIMEOUT_MS = 4_000;
 
-export const DEFAULT_WEATHER_CELLS: readonly WeatherCell[] = [
-  {
-    id: 'north',
-    name: 'Secunderabad / Bolarum',
-    loc: { lat: 17.48, lng: 78.46 },
-    illustrative: true,
-  },
-  {
-    id: 'centre',
-    name: 'Nampally / Abids',
-    loc: { lat: 17.385, lng: 78.4867 },
-    illustrative: true,
-  },
-  { id: 'west', name: 'HITEC / Gachibowli', loc: { lat: 17.42, lng: 78.35 }, illustrative: true },
-  { id: 'east', name: 'Uppal / LB Nagar', loc: { lat: 17.4, lng: 78.56 }, illustrative: true },
-];
+export const DEFAULT_WEATHER_CELLS: readonly WeatherCell[] = SEED_WEATHER_CELLS;
 
 export interface FloodStationSpec {
   readonly id: string;

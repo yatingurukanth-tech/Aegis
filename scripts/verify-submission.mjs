@@ -74,9 +74,11 @@ async function main() {
   checkRemoteUrl();
   runCmd('node', ['scripts/check-size.mjs']);
   runCmd('node', ['scripts/check-secrets.mjs', '--history']);
+  runCmd('npm', ['run', 'format:check']);
   runCmd('npm', ['run', 'typecheck']);
   runCmd('npm', ['run', 'lint']);
   runCmd('npm', ['test']);
+  runCmd('npm', ['run', 'build']);
 
   const cloudRunUrl = process.argv[2] ?? process.env.CLOUD_RUN_URL;
   if (cloudRunUrl) {

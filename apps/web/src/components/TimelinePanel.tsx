@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { formatSimTime } from '../lib/formatters.js';
 import { useSwarmStore } from '../store/useSwarmStore.js';
 import type { AgentEvent, AgentId } from '../types/contracts.js';
@@ -25,6 +25,10 @@ function getAgentBadgeClass(agent: AgentId): string {
       return 'badge badge-ok';
     case 'commander':
       return 'badge badge-watch';
+    case 'system':
+    case 'human':
+    default:
+      return 'badge';
   }
 }
 
@@ -50,7 +54,14 @@ export function TimelinePanel() {
   const [agentFilter, setAgentFilter] = useState<AgentFilter>('all');
   const [rainMmH, setRainMmH] = useState<number>(35);
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
+  const rainTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const baseId = useId();
+
+  useEffect(() => {
+    return () => {
+      if (rainTimerRef.current !== null) clearTimeout(rainTimerRef.current);
+    };
+  }, []);
 
   const handleViewTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: TimelineView) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
@@ -163,7 +174,11 @@ export function TimelinePanel() {
                 onChange={(e) => {
                   const nextRain = Number(e.target.value);
                   setRainMmH(nextRain);
-                  void sendCommand({ type: 'set_rain', rainMmH: nextRain });
+                  if (rainTimerRef.current !== null) clearTimeout(rainTimerRef.current);
+                  rainTimerRef.current = setTimeout(() => {
+                    rainTimerRef.current = null;
+                    void sendCommand({ type: 'set_rain', rainMmH: nextRain });
+                  }, 180);
                 }}
               />
               <span className="badge badge-info">{String(rainMmH)} mm/h</span>
@@ -292,8 +307,12 @@ export function TimelinePanel() {
               ))}
             </div>
 
+            <div className="sr-only" aria-live="polite" aria-atomic="true">
+              {filteredEvents[0]
+                ? `${filteredEvents[0].agent}: ${filteredEvents[0].summary}`
+                : 'No events recorded for this filter.'}
+            </div>
             <ol
-              aria-live="polite"
               aria-label="Agent event timeline"
               style={{
                 listStyle: 'none',

@@ -6,8 +6,10 @@ import {
   SEED_FLEET,
   SEED_ZONES,
   advanceVehicle,
+  applyWorldAction,
   availableStock,
   commitStock,
+  createInitialWorld,
   encodePolyline,
   hazardInflationM,
   mulberry32,
@@ -17,6 +19,7 @@ import {
   rulesClosure,
   rulesDanger,
   stepHysteresis,
+  stepWorld,
 } from '../src/index.js';
 
 describe('rules, inventory, motion, and cloudburst scenario', () => {
@@ -122,5 +125,46 @@ describe('rules, inventory, motion, and cloudburst scenario', () => {
     expect(arrived.arrived).toBe(true);
     expect(arrived.vehicle.state).toBe('delivered');
     expect(SEED_ZONES.length).toBe(12);
+
+    const central = SEED_DEPOTS[0];
+    if (central) {
+      expect(reserveStock(central, { water_l: -50 }).ok).toBe(false);
+    }
+
+    // stepWorld transitions order and request status to delivered when vehicle arrives
+    let world = createInitialWorld({ sessionId: 's-deliv', mode: 'demo' });
+    world = applyWorldAction(world, {
+      type: 'add_request',
+      request: {
+        id: 'req-deliv',
+        campId: 'camp-malakpet',
+        items: { water_l: 500 },
+        priority: 'normal',
+        createdSim: 0,
+        status: 'dispatched',
+      },
+    });
+    world = applyWorldAction(world, {
+      type: 'upsert_order',
+      order: {
+        id: 'po-deliv',
+        requestId: 'req-deliv',
+        campId: 'camp-malakpet',
+        lines: [{ depotId: 'dep-central-bolarum', item: 'water_l', qty: 500 }],
+        shortfall: {},
+        rationale: 'Test',
+        decisionId: 'dec-test',
+        status: 'dispatched',
+      },
+    });
+    world = applyWorldAction(world, { type: 'upsert_route', route });
+    world = applyWorldAction(world, {
+      type: 'update_vehicle',
+      vehicle: { ...firstFleet, state: 'enroute', routeId: route.id, orderId: 'po-deliv' },
+    });
+    const steppedWorld = stepWorld(world, 10);
+    expect(steppedWorld.arrivedVehicleIds).toContain(firstFleet.id);
+    expect(steppedWorld.world.orders[0]?.status).toBe('delivered');
+    expect(steppedWorld.world.requests[0]?.status).toBe('delivered');
   });
 });

@@ -292,4 +292,4 @@ Set default routing strategy to **`auto` (prioritized chain)** with strict quota
 4. **OSRM (`router.project-osrm.org`)** emergency fallback when Google Routes is unavailable, unkeyed, or over daily cap.
 5. **Last baked baseline route** if all remote providers fail.
 
-Frontend map provider (`MAP_PROVIDER`) remains `leaflet` during local dev/CI and `auto` in Cloud Run production (using Google Maps JS only when `MAPS_API_KEY` is served via `/api/config` and `MAP_PROVIDER !== 'leaflet'`).
+Frontend map provider (`MAP_PROVIDER`) remains `leaflet` (selecting the interactive SVG Tactical Vector Map) during local dev/CI and `auto` in production (rendering Google Maps JS with live hazard/route/fleet overlays when `MAPS_API_KEY` is served via `/api/config` and `MAP_PROVIDER !== 'leaflet'`).

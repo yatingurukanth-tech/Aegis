@@ -40,15 +40,21 @@ export function DepotsTab({ panelId, tabId, depots, orders }: DepotsTabProps) {
                 <td colSpan={5}>No depot inventory available.</td>
               </tr>
             ) : (
-              depots.map((d) => (
-                <tr key={d.id}>
-                  <th scope="row">{d.name}</th>
-                  <td>{d.stock.water_l.toLocaleString()}</td>
-                  <td>{d.stock.food_kits.toLocaleString()}</td>
-                  <td>{d.stock.med_kits.toLocaleString()}</td>
-                  <td>{d.stock.generators.toLocaleString()}</td>
-                </tr>
-              ))
+              depots.map((d) => {
+                const fmt = (avail: number, res?: number) =>
+                  res && res > 0
+                    ? `${avail.toLocaleString()} (${res.toLocaleString()} res)`
+                    : avail.toLocaleString();
+                return (
+                  <tr key={d.id}>
+                    <th scope="row">{d.name}</th>
+                    <td>{fmt(d.stock.water_l, d.reserved?.water_l)}</td>
+                    <td>{fmt(d.stock.food_kits, d.reserved?.food_kits)}</td>
+                    <td>{fmt(d.stock.med_kits, d.reserved?.med_kits)}</td>
+                    <td>{fmt(d.stock.generators, d.reserved?.generators)}</td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -62,35 +68,49 @@ export function DepotsTab({ panelId, tabId, depots, orders }: DepotsTabProps) {
               <th scope="col">Order</th>
               <th scope="col">Request</th>
               <th scope="col">Split Lines</th>
+              <th scope="col">Shortfall</th>
               <th scope="col">Supply Rationale</th>
             </tr>
           </thead>
           <tbody>
             {orders.length === 0 ? (
               <tr>
-                <td colSpan={4}>No purchase orders issued yet.</td>
+                <td colSpan={5}>No purchase orders issued yet.</td>
               </tr>
             ) : (
-              orders.map((o) => (
-                <tr key={o.id}>
-                  <th scope="row">{o.id}</th>
-                  <td>{o.requestId}</td>
-                  <td>
-                    {o.lines.length === 0 ? (
-                      'None'
-                    ) : (
-                      <ul style={{ margin: 0, paddingInlineStart: '1rem' }}>
-                        {o.lines.map((line, idx) => (
-                          <li key={`${o.id}-${line.depotId}-${line.item}-${String(idx)}`}>
-                            {line.depotId}: {String(line.qty)} {STOCK_LABELS[line.item]}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </td>
-                  <td>{o.rationale}</td>
-                </tr>
-              ))
+              orders.map((o) => {
+                const shortfallEntries = Object.entries(o.shortfall).filter(([, qty]) => qty > 0);
+                return (
+                  <tr key={o.id}>
+                    <th scope="row">{o.id}</th>
+                    <td>{o.requestId}</td>
+                    <td>
+                      {o.lines.length === 0 ? (
+                        'None'
+                      ) : (
+                        <ul style={{ margin: 0, paddingInlineStart: '1rem' }}>
+                          {o.lines.map((line, idx) => (
+                            <li key={`${o.id}-${line.depotId}-${line.item}-${String(idx)}`}>
+                              {line.depotId}: {String(line.qty)} {STOCK_LABELS[line.item]}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </td>
+                    <td>
+                      {shortfallEntries.length === 0
+                        ? 'None'
+                        : shortfallEntries
+                            .map(
+                              ([k, v]) =>
+                                `${String(v)} ${STOCK_LABELS[k as keyof typeof STOCK_LABELS]}`,
+                            )
+                            .join(', ')}
+                    </td>
+                    <td>{o.rationale}</td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>

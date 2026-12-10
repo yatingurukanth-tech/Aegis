@@ -1,6 +1,6 @@
 # AEGIS SWARM — Deployment Guide
 
-Concise runbook for building and deploying the **AEGIS SWARM** autonomous emergency response and supply chain coordination platform via Docker (`Dockerfile`) to Google Cloud Run (`asia-south1` or `us-central1`) or container hosts.
+Runbook for building and deploying **AEGIS SWARM** via Docker (`Dockerfile`) to Google Cloud Run (`asia-south1` or `us-central1`) or standard container platforms (e.g., Render Docker Web Service).
 
 ---
 
@@ -11,37 +11,28 @@ Concise runbook for building and deploying the **AEGIS SWARM** autonomous emerge
    gcloud auth login
    gcloud config set project <PROJECT_ID>
    ```
-2. **Enable required APIs:**
+2. **Enable required APIs (Cloud Run, Cloud Build, Secret Manager):**
    ```bash
    gcloud services enable \
      run.googleapis.com \
      cloudbuild.googleapis.com \
-     secretmanager.googleapis.com \
-     firestore.googleapis.com
+     secretmanager.googleapis.com
    ```
 3. **Billing Budget Alert (Recommended):**
-   - In GCP Console → **Billing → Budgets & alerts**, create a budget alert (e.g., \$10–\$25 threshold with 50% / 90% / 100% email notifications) before enabling public traffic.
-   - Cloud Run is capped at `--max-instances 2` in `scripts/deploy.sh` to bound costs.
+   - In GCP Console → **Billing → Budgets & alerts**, set a budget alert (e.g., \$10–\$25) before enabling public traffic.
+   - `scripts/deploy.sh` caps Cloud Run at `--max-instances 2` to bound costs.
 
 ---
 
-<!-- coderabbit-ai-generated:v1 -->
+## 2. Persistence & Runtime State
 
-<!-- coderabbit-ai-generated-section:v1:387ae7aaed5972c1d798108639b5ff2480caa0e1c284a3108a1e8f2adf1e2bec -->
-
-## 2. Persistence Status
-
-Sessions and the default budget store are in memory. The deployment script currently sets `PERSISTENCE=firestore`, but this is a configuration hook: a Firestore adapter has not been implemented. The health response reports the configured value and does not prove a Firestore connection. Expect session and budget state to be lost on process restart.
-
-The planned Firestore setup, ADC access and write limits are described in [ADR-002](ADR.md#adr-002-firestore-via-adc-with-memory-fallback). Implement and verify that adapter before relying on durable state.
-
-<!-- /coderabbit-ai-generated:v1 -->
+Sessions, event ring buffers, and daily quota counters are stored in **in-memory** bounded maps (`PERSISTENCE=memory`). `PERSISTENCE=firestore` is reserved as a configuration hook for future Cloud Firestore ADC integration; `/healthz` reports the configured `PERSISTENCE` value and does not imply a durable database connection. Process restarts or scale-to-zero events clear active in-memory sessions.
 
 ---
 
 ## 3. Secret Manager Setup
 
-Create the four required secrets (`cf-token`, `cf-account`, `gemini-key`, `maps-key`) in Secret Manager:
+Store provider API keys in Secret Manager (never in Git):
 
 ```bash
 printf '%s' "<CLOUDFLARE_API_TOKEN>" | gcloud secrets create cf-token --data-file=-
@@ -50,20 +41,20 @@ printf '%s' "<GEMINI_API_KEY>" | gcloud secrets create gemini-key --data-file=-
 printf '%s' "<MAPS_API_KEY>" | gcloud secrets create maps-key --data-file=-
 ```
 
-Grant the Cloud Run runtime service account `roles/secretmanager.secretAccessor` on each secret (or at the project level).
+Grant the Cloud Run runtime service account `roles/secretmanager.secretAccessor` on those secrets. (Any unset provider key falls back gracefully to deterministic rules / template briefs / tactical SVG map.)
 
 ---
 
 ## 4. Local Docker Build & Smoke Test
 
-Build and run the production multi-stage container locally:
+Build and run the multi-stage container locally:
 
 ```bash
 docker build -t aegis-swarm .
 docker run --rm -p 8080:8080 -e PORT=8080 aegis-swarm
 ```
 
-In another terminal, verify the local container:
+Verify endpoints in another terminal:
 
 ```bash
 curl -fsS http://localhost:8080/healthz
@@ -74,7 +65,7 @@ curl -fsS http://localhost:8080/api/config
 
 ## 5. Deploy to Cloud Run
 
-Run the deployment script (defaults to `REGION=asia-south1`; override with `REGION=us-central1 ./scripts/deploy.sh`):
+Run `scripts/deploy.sh` (defaults to `REGION=asia-south1`):
 
 ```bash
 chmod +x scripts/deploy.sh
@@ -93,21 +84,20 @@ gcloud run deploy aegis-swarm \
   --memory 512Mi \
   --cpu 1 \
   --timeout 3600 \
-  --set-env-vars NODE_ENV=production,MAP_PROVIDER=auto,PERSISTENCE=firestore \
+  --set-env-vars NODE_ENV=production,MAP_PROVIDER=auto,PERSISTENCE=memory \
   --set-secrets CLOUDFLARE_API_TOKEN=cf-token:latest,GEMINI_API_KEY=gemini-key:latest,MAPS_API_KEY=maps-key:latest,CLOUDFLARE_ACCOUNT_ID=cf-account:latest
 ```
 
 ---
 
-## 6. Deployment Record & Smoke Test Verification
+## 6. Live Deployment Record & Smoke Verification
 
-- **Deployed Service URL:** `https://aegis-cuyy.onrender.com` (Docker Web Service, `Dockerfile`)
+- **Live Hosted URL:** `https://aegis-cuyy.onrender.com` (Docker Web Service built from root `Dockerfile`)
 - **Endpoints:** `/demo` · `/live` · `/healthz` · `/api/config`
-- **Date / Operator:** 2026-12-10
 
 ### Verification Checklist
 
 - [x] `GET /healthz` returns `200 OK` with `"status":"ok"`
 - [x] `GET /api/config` returns `200 OK` with expected runtime config
-- [x] `GET /demo` loads the UI and runs the scripted Hyderabad cloudburst simulation
-- [x] `GET /live` loads the UI with live Open-Meteo / GloFAS data
+- [x] `GET /demo` loads Mission Control and runs the seeded Hyderabad `cloudburst` simulation
+- [x] `GET /live` loads Mission Control with live Open-Meteo / GloFAS hydromet telemetry

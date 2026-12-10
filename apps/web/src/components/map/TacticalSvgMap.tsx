@@ -128,14 +128,20 @@ export function TacticalSvgMap({
       }}
       onPointerDown={(e) => {
         if (zoom <= 1) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = { startX: e.clientX, startY: e.clientY, origPan: pan };
       }}
       onPointerMove={(e) => {
         const drag = dragRef.current;
         if (!drag) return;
+        const maxPanX = Math.max(0, (MAP_VIEW_W - MAP_VIEW_W / zoom) / 2);
+        const maxPanY = Math.max(0, (MAP_VIEW_H - MAP_VIEW_H / zoom) / 2);
         const dx = (drag.startX - e.clientX) / zoom;
         const dy = (drag.startY - e.clientY) / zoom;
-        onPanChange({ x: drag.origPan.x + dx, y: drag.origPan.y + dy });
+        onPanChange({
+          x: Math.max(-maxPanX, Math.min(maxPanX, drag.origPan.x + dx)),
+          y: Math.max(-maxPanY, Math.min(maxPanY, drag.origPan.y + dy)),
+        });
       }}
       onPointerUp={() => {
         dragRef.current = null;
@@ -330,7 +336,7 @@ export function TacticalSvgMap({
                   x={centerPt.x}
                   y={centerPt.y + 3}
                   textAnchor="middle"
-                  fill={selected ? '#fef08a' : style.stroke}
+                  fill={selected ? '#fef08a' : danger === 0 ? '#94a3b8' : style.stroke}
                   fontSize={9.5}
                   fontWeight={700}
                   fontFamily="var(--font-mono)"

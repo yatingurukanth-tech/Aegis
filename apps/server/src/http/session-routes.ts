@@ -85,12 +85,25 @@ export function registerSessionRoutes(app: HttpApp, sessionManager: SessionManag
     return streamSSE(c, async (stream) => {
       let closed = false;
       let tail: Promise<void> = Promise.resolve();
-
-      const enqueue = (fn: () => Promise<void>): void => {
-        tail = tail.then(fn, fn);
+      let unsubscribe = () => {};
+      const stopHeartbeat = (): void => {
+        clearInterval(heartbeat);
       };
 
-      const unsubscribe = sessionManager.subscribe(
+      const closeStream = (): void => {
+        if (closed) return;
+        closed = true;
+        stopHeartbeat();
+        unsubscribe();
+      };
+
+      const enqueue = (fn: () => Promise<void>): void => {
+        tail = tail.then(fn, fn).catch(() => {
+          closeStream();
+        });
+      };
+
+      unsubscribe = sessionManager.subscribe(
         sessionId,
         (frame) => {
           if (closed) return;
@@ -117,9 +130,7 @@ export function registerSessionRoutes(app: HttpApp, sessionManager: SessionManag
 
       await new Promise<void>((resolve) => {
         stream.onAbort(() => {
-          closed = true;
-          clearInterval(heartbeat);
-          unsubscribe();
+          closeStream();
           resolve();
         });
       });

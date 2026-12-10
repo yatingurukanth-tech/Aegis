@@ -221,7 +221,7 @@ export class MessageBus {
   private readonly subscribers = new Set<(event: AgentEvent) => void>();
   private readonly inFlightAgents = new Set<AgentRoleId>();
   private readonly pendingQueue: AgentEvent[] = [];
-  private draining = false;
+  private drainingPromise: Promise<void> | null = null;
   private seq = 0;
 
   private readonly getWorldFn: () => WorldSnapshot;
@@ -329,28 +329,30 @@ export class MessageBus {
   }
 
   async drain(): Promise<void> {
-    if (this.draining) {
-      return;
+    if (this.drainingPromise !== null) {
+      return this.drainingPromise;
     }
-    this.draining = true;
+
+    this.drainingPromise = this.runDrain().finally(() => {
+      this.drainingPromise = null;
+    });
+    return this.drainingPromise;
+  }
+
+  private async runDrain(): Promise<void> {
     const ctx = this.createContext();
+    while (this.pendingQueue.length > 0) {
+      const event = this.pendingQueue.shift();
+      if (event === undefined || event.type === 'agent.error') continue;
 
-    try {
-      while (this.pendingQueue.length > 0) {
-        const event = this.pendingQueue.shift();
-        if (event === undefined || event.type === 'agent.error') continue;
-
-        for (const agent of this.agents) {
-          if (!agent.onEvent) continue;
-          try {
-            await agent.onEvent(event, ctx);
-          } catch (err) {
-            this.recordAgentError(agent, err);
-          }
+      for (const agent of this.agents) {
+        if (!agent.onEvent) continue;
+        try {
+          await agent.onEvent(event, ctx);
+        } catch (err) {
+          this.recordAgentError(agent, err);
         }
       }
-    } finally {
-      this.draining = false;
     }
   }
 

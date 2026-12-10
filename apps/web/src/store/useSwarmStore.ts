@@ -54,6 +54,7 @@ export interface SwarmState {
   setOverrideDrawerOpen: (open: boolean) => void;
   selectEntity: (entity: SelectedEntity | null) => void;
   inspectDecision: (decisionId: string | null) => void;
+  clearError: () => void;
   applySnapshot: (snapshot: WorldSnapshot) => void;
   applyTick: (tick: SseTickPayload) => void;
   applyAgentEvent: (event: AgentEvent) => void;
@@ -85,6 +86,8 @@ interface SessionTransport {
 }
 
 let activeTransport: SessionTransport | null = null;
+let consecutiveRecreates = 0;
+const MAX_CONSECUTIVE_RECREATES = 2;
 
 const SNAPSHOT_SYNC_EVENTS = new Set<AgentEvent['type']>([
   'hazard.activated',
@@ -155,6 +158,9 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
   },
   inspectDecision: (inspectedDecisionId) => {
     set({ inspectedDecisionId });
+  },
+  clearError: () => {
+    set({ lastError: null });
   },
 
   applySnapshot: (rawSnapshot) => {
@@ -330,10 +336,19 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
       transport.stream = new SseClient({
         url: sessionUrl(sessionId, 'stream'),
         onStateChange: (connectionState) => {
-          if (isCurrent()) set({ connectionState });
+          if (isCurrent()) {
+            if (connectionState === 'connected') consecutiveRecreates = 0;
+            set({ connectionState });
+          }
         },
         onSessionNotFound: () => {
-          if (isCurrent()) void get().recreateSession();
+          if (!isCurrent()) return;
+          if (consecutiveRecreates >= MAX_CONSECUTIVE_RECREATES) {
+            set({ lastError: 'Session stream unavailable after retries; refresh to reconnect.' });
+            return;
+          }
+          consecutiveRecreates += 1;
+          void get().recreateSession();
         },
         onMessage: (msg) => {
           if (!isCurrent()) return;
@@ -341,7 +356,7 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
             const sequence = msg.id ? Number(msg.id) : Number.NaN;
             // The server sends current state before replaying missed frames.
             // Keep replayed history, but never apply older state over it.
-            const replayed = sequence <= snapshotSequence;
+            const replayed = Number.isFinite(sequence) && sequence <= snapshotSequence;
             if (msg.event === 'snapshot' && !replayed) {
               get().applySnapshot(JSON.parse(msg.data) as WorldSnapshot);
               snapshotSequence = Number.isFinite(sequence) ? sequence : -1;
@@ -360,8 +375,9 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
         },
       });
       transport.stream.start();
-    } catch {
+    } catch (err) {
       if (!isCurrent()) return;
+      const errMsg = err instanceof Error ? err.message : null;
       const snapshot = createMockSnapshot(mode, scenarioId);
       set({
         usingMock: true,
@@ -370,6 +386,7 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
         events: createMockEvents(mode),
         budget: createMockBudget(snapshot),
         sessionId: snapshot.sessionId,
+        ...(errMsg && errMsg.includes('429') ? { lastError: errMsg } : {}),
       });
       transport.offlineTimer = setInterval(() => {
         const current = get().snapshot;

@@ -197,12 +197,17 @@ export class RoutingService {
       }
     }
 
-    // 2. 6-hour in-memory cache
+    // 2. 6-hour in-memory LRU cache
     const wpKey = waypoint ? `:${waypoint.lat.toFixed(4)},${waypoint.lng.toFixed(4)}` : '';
-    const cacheKey = `${endpointKey(from)}->${endpointKey(to)}:${variant}${wpKey}`;
+    const cacheKey = `${this.providerMode}:${endpointKey(from)}->${endpointKey(to)}:${variant}${wpKey}`;
     const cached = this.cache.get(cacheKey);
-    if (cached && this.now() - cached.fetchedAtMs < this.cacheTtlMs) {
-      return cached.candidates;
+    if (cached) {
+      if (this.now() - cached.fetchedAtMs < this.cacheTtlMs) {
+        this.cache.delete(cacheKey);
+        this.cache.set(cacheKey, cached);
+        return cached.candidates;
+      }
+      this.cache.delete(cacheKey);
     }
 
     const candidates: RouteCandidate[] = [];
@@ -244,6 +249,12 @@ export class RoutingService {
       candidates.push(this.buildFallbackCandidate(from.loc, to.loc, waypoint));
     }
 
+    if (this.cache.size >= 500) {
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
     this.cache.set(cacheKey, { candidates, fetchedAtMs: this.now() });
     return candidates;
   }

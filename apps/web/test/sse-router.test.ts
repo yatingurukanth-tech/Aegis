@@ -88,4 +88,40 @@ describe('P29 router, SSE client & Zustand store', () => {
     expect(updated?.zoneStates['musi-puranapul']?.danger).toBe(4);
     expect(updated?.vehicles.find((v) => v.id === 'veh-tanker-1')?.progressM).toBe(5000);
   });
+
+  it('backs off reconnects when an empty 200 stream closes immediately', async () => {
+    vi.useFakeTimers();
+    try {
+      const mockFetch: typeof fetch = vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream({
+              start(c) {
+                c.close();
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'text/event-stream' } },
+          ),
+        ),
+      );
+      const client = new SseClient({
+        url: '/api/sessions/s1/stream',
+        fetchImpl: mockFetch,
+        onMessage: vi.fn(),
+      });
+      client.start();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      // After 400ms first backoff fires (attempt 2), then 800ms before attempt 3
+      await vi.advanceTimersByTimeAsync(450);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(450);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(400);
+      expect(mockFetch).toHaveBeenCalledTimes(3);
+      client.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

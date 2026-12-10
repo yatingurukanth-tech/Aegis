@@ -41,6 +41,7 @@ import {
 
 export const MAX_SESSIONS_PER_IP = 3;
 export const MAX_SESSIONS_TOTAL = 50;
+export const MAX_SUBSCRIBERS_PER_SESSION = 10;
 export const SESSION_IDLE_TTL_MS = 20 * 60 * 1000;
 export const TICK_INTERVAL_MS = 250;
 export const SSE_RING_BUFFER_SIZE = 500;
@@ -98,6 +99,7 @@ interface SessionRecord {
   sseSeq: number;
   tickTimer: ReturnType<typeof setInterval> | null;
   tickInFlight: boolean;
+  opChain: Promise<void>;
   lastActiveMs: number;
   lastLivePollMs: number;
   unsubscribeBus: () => void;
@@ -197,6 +199,9 @@ export class SessionManager {
     if (params.mode === 'demo' && scenarioId !== 'cloudburst') {
       throw new SessionError('BAD_REQUEST', `Unknown demo scenario: ${scenarioId}`, 400);
     }
+    if (params.mode === 'live' && scenarioId !== 'live') {
+      throw new SessionError('BAD_REQUEST', `Unknown live scenario: ${scenarioId}`, 400);
+    }
 
     const seed = params.seed ?? 42;
     const world = createInitialWorld({
@@ -224,6 +229,7 @@ export class SessionManager {
       sseSeq: 0,
       tickTimer: null,
       tickInFlight: false,
+      opChain: Promise.resolve(),
       lastActiveMs: this.now(),
       lastLivePollMs: 0,
       unsubscribeBus: () => {},
@@ -235,7 +241,7 @@ export class SessionManager {
     if (params.mode === 'demo') {
       this.applyDemoEnvironment(record);
     } else if (this.openMeteo) {
-      void this.pollLiveWeather(record);
+      void this.withSessionLock(record, () => this.pollLiveWeather(record));
     }
 
     this.logger?.info('session.created', {
@@ -249,7 +255,9 @@ export class SessionManager {
   }
 
   getSnapshot(sessionId: string): WorldSnapshot {
-    return this.requireSession(sessionId).world;
+    const session = this.requireSession(sessionId);
+    session.lastActiveMs = this.now();
+    return session.world;
   }
 
   deleteSession(sessionId: string): boolean {
@@ -259,11 +267,19 @@ export class SessionManager {
     session.unsubscribeBus();
     session.subscribers.clear();
     this.sessions.delete(sessionId);
+    this.budget.clearSession(sessionId);
     return true;
   }
 
   subscribe(sessionId: string, subscriber: SseSubscriber, lastEventId?: string): () => void {
     const session = this.requireSession(sessionId);
+    if (session.subscribers.size >= MAX_SUBSCRIBERS_PER_SESSION) {
+      throw new SessionError(
+        'RATE_LIMITED',
+        `Maximum SSE subscribers (${String(MAX_SUBSCRIBERS_PER_SESSION)}) reached`,
+        429,
+      );
+    }
     session.lastActiveMs = this.now();
 
     // Always send initial snapshot
@@ -274,12 +290,12 @@ export class SessionManager {
       data: session.world,
     });
 
-    // Replay missed events if Last-Event-ID is provided
+    // Replay missed agent events if Last-Event-ID is provided
     if (lastEventId !== undefined && lastEventId.trim().length > 0) {
       const parsedId = Number.parseInt(lastEventId.trim(), 10);
       if (Number.isFinite(parsedId) && parsedId >= 0) {
         for (const frame of session.ringBuffer) {
-          if (frame.seq > parsedId) {
+          if (frame.event === 'agent_event' && frame.seq > parsedId) {
             subscriber(frame);
           }
         }
@@ -299,37 +315,39 @@ export class SessionManager {
 
   async stepSession(sessionId: string, dtRealS = 0.25): Promise<WorldSnapshot> {
     const session = this.requireSession(sessionId);
-    session.lastActiveMs = this.now();
+    return this.withSessionLock(session, async () => {
+      if (!this.sessions.has(sessionId)) return session.world;
 
-    if (!session.world.paused) {
-      const stepRes = stepWorld(session.world, dtRealS);
-      session.world = stepRes.world;
+      if (!session.world.paused) {
+        const stepRes = stepWorld(session.world, dtRealS);
+        session.world = stepRes.world;
 
-      for (const vehicleId of stepRes.arrivedVehicleIds) {
-        const vehicle = session.world.fleet.find((v) => v.id === vehicleId);
-        session.bus.emit({
-          agent: 'commander',
-          type: 'delivery.completed',
-          summary: `Vehicle ${vehicleId} completed delivery`,
-          payload: {
-            vehicleId,
-            campId: vehicle?.targetCampId,
-            orderId: vehicle?.orderId,
-          },
-        });
+        for (const vehicleId of stepRes.arrivedVehicleIds) {
+          const vehicle = session.world.fleet.find((v) => v.id === vehicleId);
+          session.bus.emit({
+            agent: 'commander',
+            type: 'delivery.completed',
+            summary: `Vehicle ${vehicleId} completed delivery`,
+            payload: {
+              vehicleId,
+              campId: vehicle?.targetCampId,
+              orderId: vehicle?.orderId,
+            },
+          });
+        }
+
+        if (session.mode === 'demo') {
+          this.applyDemoEnvironment(session);
+        } else if (this.openMeteo && this.now() - session.lastLivePollMs >= LIVE_WEATHER_POLL_MS) {
+          await this.pollLiveWeather(session);
+        }
+
+        await session.bus.tick();
+        this.broadcastTick(session);
       }
 
-      if (session.mode === 'demo') {
-        this.applyDemoEnvironment(session);
-      } else if (this.openMeteo && this.now() - session.lastLivePollMs >= LIVE_WEATHER_POLL_MS) {
-        await this.pollLiveWeather(session);
-      }
-
-      await session.bus.tick();
-    }
-
-    this.broadcastTick(session);
-    return session.world;
+      return session.world;
+    });
   }
 
   async executeCommand(sessionId: string, cmd: Command): Promise<WorldSnapshot> {
@@ -344,6 +362,10 @@ export class SessionManager {
       );
     }
 
+    return this.withSessionLock(session, async () => this.runCommandLocked(session, cmd));
+  }
+
+  private async runCommandLocked(session: SessionRecord, cmd: Command): Promise<WorldSnapshot> {
     switch (cmd.type) {
       case 'pause':
         session.world = applyWorldAction(session.world, { type: 'set_paused', paused: true });
@@ -503,19 +525,21 @@ export class SessionManager {
     const session = this.requireSession(sessionId);
     session.lastActiveMs = this.now();
 
-    const briefPort = createServerBriefPort(this.hydrogen, session.id);
-    if (!briefPort.generateSituationBrief) {
-      throw new SessionError('BAD_REQUEST', 'Brief generation unavailable', 400);
-    }
-    const brief = await briefPort.generateSituationBrief(session.world);
-    session.world = applyWorldAction(session.world, { type: 'set_brief', brief });
-    session.bus.emit({
-      agent: 'commander',
-      type: 'brief.generated',
-      summary: brief.headline,
-      payload: { source: brief.source, generatedSim: brief.generatedSim },
+    return this.withSessionLock(session, async () => {
+      const briefPort = createServerBriefPort(this.hydrogen, session.id);
+      if (!briefPort.generateSituationBrief) {
+        throw new SessionError('BAD_REQUEST', 'Brief generation unavailable', 400);
+      }
+      const brief = await briefPort.generateSituationBrief(session.world);
+      session.world = applyWorldAction(session.world, { type: 'set_brief', brief });
+      session.bus.emit({
+        agent: 'commander',
+        type: 'brief.generated',
+        summary: brief.headline,
+        payload: { source: brief.source, generatedSim: brief.generatedSim },
+      });
+      return brief;
     });
-    return brief;
   }
 
   getActiveSessionCount(): number {
@@ -523,12 +547,22 @@ export class SessionManager {
   }
 
   dispose(): void {
-    for (const session of this.sessions.values()) {
+    for (const [sessionId, session] of this.sessions.entries()) {
       this.stopTickLoop(session);
       session.unsubscribeBus();
       session.subscribers.clear();
+      this.budget.clearSession(sessionId);
     }
     this.sessions.clear();
+  }
+
+  private withSessionLock<T>(session: SessionRecord, fn: () => Promise<T>): Promise<T> {
+    const next = session.opChain.then(fn, fn);
+    session.opChain = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   }
 
   private initBus(session: SessionRecord): void {
@@ -574,6 +608,10 @@ export class SessionManager {
             session.world = applyWorldAction(session.world, {
               type: 'upsert_override',
               item: ovWithSim,
+            });
+            session.world = applyWorldAction(session.world, {
+              type: 'patch_kpis',
+              patch: { overridesTriggered: session.world.kpis.overridesTriggered + 1 },
             });
             session.bus.emit({
               agent: agentId,
@@ -671,21 +709,30 @@ export class SessionManager {
 
   private async pollLiveWeather(session: SessionRecord): Promise<void> {
     if (!this.openMeteo) return;
-    session.lastLivePollMs = this.now();
     try {
       const [cells, riverStations] = await Promise.all([
         this.openMeteo.getForecast(),
         this.openMeteo.getFlood(),
       ]);
+      session.lastLivePollMs = this.now();
       const obsMap: Record<string, WeatherCellObs> = {};
+      let maxRainMmH = 0;
       for (const cell of cells) {
         obsMap[cell.cellId] = cell;
+        if (cell.rainMmH > maxRainMmH) maxRainMmH = cell.rainMmH;
       }
-      const primaryStation = riverStations[0] ?? null;
+      const primaryStation =
+        [...riverStations].sort((a, b) => b.dischargeRatio - a.dischargeRatio)[0] ?? null;
+      const liveStormPhase = maxRainMmH >= 30 ? 'peak' : maxRainMmH >= 10 ? 'building' : 'calm';
+
       session.world = applyWorldAction(session.world, {
         type: 'upsert_weather',
         obs: obsMap,
         riverObs: primaryStation,
+      });
+      session.world = applyWorldAction(session.world, {
+        type: 'set_storm_phase',
+        stormPhase: liveStormPhase,
       });
       session.bus.emit({
         agent: 'sentinel',
@@ -695,6 +742,8 @@ export class SessionManager {
       });
       this.pushSseFrame(session, 'snapshot', session.world);
     } catch (err) {
+      // Back off 60s on failure instead of stalling live polling for 10m
+      session.lastLivePollMs = this.now() - LIVE_WEATHER_POLL_MS + 60_000;
       this.logger?.warn('live.weather.poll_failed', {
         sessionId: session.id,
         error: err instanceof Error ? err.message : String(err),
@@ -799,7 +848,7 @@ export class SessionManager {
   private sweepExpired(): void {
     const cutoff = this.now() - this.idleTtlMs;
     for (const [id, session] of this.sessions.entries()) {
-      if (session.subscribers.size === 0 && session.lastActiveMs < cutoff) {
+      if (session.lastActiveMs < cutoff) {
         this.deleteSession(id);
       }
     }

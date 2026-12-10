@@ -90,10 +90,12 @@ export class SseClient {
         return;
       }
 
-      this.attempt = 0;
       this.opts.onStateChange?.('connected');
 
-      await this.readStream(response.body, ctrl.signal);
+      const receivedMessage = await this.readStream(response.body, ctrl.signal);
+      if (receivedMessage) {
+        this.attempt = 0;
+      }
       if (!isAborted()) this.scheduleReconnect();
     } catch (err) {
       if (isAborted() || this.closed) return;
@@ -104,7 +106,10 @@ export class SseClient {
     }
   }
 
-  private async readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<void> {
+  private async readStream(
+    body: ReadableStream<Uint8Array>,
+    signal: AbortSignal,
+  ): Promise<boolean> {
     const isAborted = () => signal.aborted;
     const reader = body.getReader();
     const decoder = new TextDecoder();
@@ -112,6 +117,7 @@ export class SseClient {
     let currentEvent = 'message';
     let currentId: string | undefined;
     let dataLines: string[] = [];
+    let dispatchedAny = false;
 
     const dispatch = () => {
       if (dataLines.length === 0) {
@@ -122,6 +128,8 @@ export class SseClient {
       if (currentId !== undefined) {
         this.lastEventId = currentId;
       }
+      dispatchedAny = true;
+      this.attempt = 0;
       this.opts.onMessage({
         ...(currentId !== undefined ? { id: currentId } : {}),
         event: currentEvent,
@@ -158,9 +166,13 @@ export class SseClient {
           newlineIdx = buffer.indexOf('\n');
         }
       }
+      if (!isAborted() && dataLines.length > 0) {
+        dispatch();
+      }
     } finally {
       reader.releaseLock();
     }
+    return dispatchedAny;
   }
 
   private scheduleReconnect(): void {

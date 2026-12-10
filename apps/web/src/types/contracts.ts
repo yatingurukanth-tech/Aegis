@@ -5,7 +5,7 @@ export type DangerLevel = 0 | 1 | 2 | 3 | 4;
 export type DecisionProvider =
   'clef-flash' | 'clef' | 'gemini-decision-1' | 'rules' | 'recorded' | 'cached';
 
-export type AgentId = 'sentinel' | 'broker' | 'navigator' | 'commander';
+export type AgentId = 'sentinel' | 'broker' | 'navigator' | 'commander' | 'system' | 'human';
 
 export interface LatLng {
   lat: number;
@@ -76,7 +76,7 @@ export interface ReliefRequest {
   priority: RequestPriority;
   note?: string;
   createdSim: number;
-  status?: 'pending' | 'planned' | 'dispatched' | 'delivered' | 'backordered';
+  status?: 'pending' | 'planned' | 'dispatched' | 'delivered' | 'backordered' | 'rejected';
 }
 
 export interface PurchaseOrderLine {
@@ -108,6 +108,7 @@ export interface Vehicle {
   routeId?: string;
   progressM: number;
   cargo: Partial<StockInventory>;
+  orderId?: string;
   illustrative?: boolean;
 }
 

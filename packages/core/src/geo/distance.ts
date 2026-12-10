@@ -42,7 +42,7 @@ export function bearingDeg(a: LatLng, b: LatLng): number {
  * Computes a destination point given origin, distance in meters, and bearing in degrees.
  */
 export function destinationPoint(origin: LatLng, distanceM: number, bearing: number): LatLng {
-  if (distanceM === 0) {
+  if (!Number.isFinite(distanceM) || distanceM <= 0) {
     return { lat: origin.lat, lng: origin.lng };
   }
 
@@ -57,9 +57,10 @@ export function destinationPoint(origin: LatLng, distanceM: number, bearing: num
   const y = Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1);
   const x = Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2);
   const lng2 = lng1 + Math.atan2(y, x);
+  const rawLngDeg = lng2 * RAD_TO_DEG;
 
   return {
     lat: lat2 * RAD_TO_DEG,
-    lng: ((lng2 * RAD_TO_DEG + 540) % 360) - 180,
+    lng: ((((rawLngDeg + 180) % 360) + 360) % 360) - 180,
   };
 }

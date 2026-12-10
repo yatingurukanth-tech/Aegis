@@ -3,6 +3,7 @@ import {
   bearingDeg,
   circleToPolygon,
   decodePolyline,
+  destinationPoint,
   encodePolyline,
   haversineM,
   inflatePolygon,
@@ -100,5 +101,20 @@ describe('geo utilities', () => {
     const end = interpolateAlong(line, total + 100);
     expect(end.done).toBe(true);
     expect(end.clampedM).toBeCloseTo(total, 1);
+
+    const exactEnd = interpolateAlong(line, total);
+    expect(exactEnd.done).toBe(true);
+
+    // Small negative delta rounding to 0 must encode cleanly without corrupt ASCII '>'
+    const tinyNeg = encodePolyline([
+      { lat: 17.38, lng: 78.48 },
+      { lat: 17.3799999, lng: 78.48 },
+    ]);
+    expect(decodePolyline(tinyNeg)[1]).toEqual({ lat: 17.38, lng: 78.48 });
+
+    // Antimeridian destinationPoint always keeps lng within [-180, 180]
+    const wrapped = destinationPoint({ lat: 0, lng: -179.9 }, 50_000, 270);
+    expect(wrapped.lng).toBeGreaterThanOrEqual(-180);
+    expect(wrapped.lng).toBeLessThanOrEqual(180);
   });
 });

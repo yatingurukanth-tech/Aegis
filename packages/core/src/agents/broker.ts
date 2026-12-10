@@ -28,6 +28,20 @@ export class BrokerAgent implements Agent {
           await this.planRequest(req, world, ctx, event.id);
         }
       }
+    } else if (event.type === 'hazard.cleared') {
+      // Re-evaluate previously held requests now that a flood corridor cleared
+      const world = ctx.getWorld();
+      const heldReqIds = new Set(
+        world.orders
+          .filter((o) => o.status === 'held' && o.lines.length === 0)
+          .map((o) => o.requestId),
+      );
+      for (const req of world.requests) {
+        if (req.status === 'pending' && heldReqIds.has(req.id)) {
+          this.handledRequests.delete(req.id);
+          await this.planRequest(req, ctx.getWorld(), ctx, event.id);
+        }
+      }
     }
   }
 
@@ -203,25 +217,52 @@ export class BrokerAgent implements Agent {
           lastCached: decision.cached,
           lastLatencyMs: decision.latencyMs,
           lastConfidence: planAns?.confidence,
-          updatedSim: world.simTimeS,
+          updatedSim: ctx.getWorld().simTimeS,
         },
       });
       return;
     }
 
-    // Reserve stock atomically in world depots
+    // Reserve stock atomically in world depots, keeping only lines that actually reserved
     let currentWorld = ctx.getWorld();
+    const reservedLines: PurchaseOrder['lines'] = [];
     for (const line of chosen.lines) {
       const depot = currentWorld.depots.find((d) => d.id === line.depotId);
       if (depot === undefined) continue;
       const res = reserveStock(depot, { [line.item]: line.qty });
       if (res.ok) {
+        reservedLines.push(line);
         ctx.dispatch({ type: 'update_depot', depot: res.depot });
         currentWorld = ctx.getWorld();
       }
     }
 
-    const isSplit = chosen.depots.length > 1;
+    if (reservedLines.length === 0) {
+      ctx.dispatch({
+        type: 'update_request_status',
+        requestId: request.id,
+        status: 'backordered',
+      });
+      ctx.dispatch({
+        type: 'update_agent_card',
+        card: {
+          id: this.id,
+          name: this.name,
+          status: 'idle',
+          lastSummary: `Request ${request.id} backordered (stock reserved concurrently)`,
+          lastDecisionId: decision.id,
+          lastProvider: decision.provider,
+          lastCached: decision.cached,
+          lastLatencyMs: decision.latencyMs,
+          lastConfidence: planAns?.confidence,
+          updatedSim: currentWorld.simTimeS,
+        },
+      });
+      return;
+    }
+
+    const reservedDepots = Array.from(new Set(reservedLines.map((l) => l.depotId)));
+    const isSplit = reservedDepots.length > 1;
     if (isSplit) {
       ctx.dispatch({
         type: 'patch_kpis',
@@ -230,21 +271,21 @@ export class BrokerAgent implements Agent {
     }
 
     let rationale = isSplit
-      ? `Split fulfillment across ${chosen.depots.join(' & ')} (${String(chosen.fillPct)}% fill, ETA ${String(chosen.etaMin)} min) via ${decision.provider}.`
-      : `Single-depot fulfillment from ${chosen.depots.join(', ')} (${String(chosen.fillPct)}% fill, ETA ${String(chosen.etaMin)} min) via ${decision.provider}.`;
+      ? `Split fulfillment across ${reservedDepots.join(' & ')} (${String(chosen.fillPct)}% fill, ETA ${String(chosen.etaMin)} min) via ${decision.provider}.`
+      : `Single-depot fulfillment from ${reservedDepots.join(', ')} (${String(chosen.fillPct)}% fill, ETA ${String(chosen.etaMin)} min) via ${decision.provider}.`;
 
     const draftOrder: PurchaseOrder = {
       id: newId('po'),
       requestId: request.id,
       campId: camp.id,
-      lines: chosen.lines,
+      lines: reservedLines,
       shortfall: chosen.shortfall,
       rationale,
       decisionId: decision.id,
       planId: chosen.id,
       etaMin: chosen.etaMin,
       fillPct: chosen.fillPct,
-      status: backordered && chosen.lines.length === 0 ? 'backordered' : 'planned',
+      status: backordered && reservedLines.length === 0 ? 'backordered' : 'planned',
     };
 
     if (ctx.brief?.generateOrderRationale !== undefined) {
@@ -303,7 +344,7 @@ export class BrokerAgent implements Agent {
         lastCached: decision.cached,
         lastLatencyMs: decision.latencyMs,
         lastConfidence: planAns?.confidence,
-        updatedSim: world.simTimeS,
+        updatedSim: ctx.getWorld().simTimeS,
       },
     });
   }

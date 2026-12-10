@@ -440,13 +440,12 @@ export class HydrogenClient {
       return this.templateOutcome(params.fallback, startedAt);
     }
 
-    this.incrementSessionCall(sessionKey);
-
     const result = await this.requestValidatedOutput(params.operation, params.prompt);
     if (result === undefined) {
       return this.templateOutcome(params.fallback, startedAt);
     }
 
+    this.incrementSessionCall(sessionKey);
     this.setCached(params.cacheKey, result.output);
 
     if (this.budgetHook !== undefined) {

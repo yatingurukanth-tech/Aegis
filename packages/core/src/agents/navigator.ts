@@ -13,25 +13,33 @@ export class NavigatorAgent implements Agent {
   readonly id = 'navigator' as const;
   readonly name = 'Safe-Route Navigator';
 
+  private lastHoldingCheckSimS = -Infinity;
+
   async onEvent(event: AgentEvent, ctx: AgentContext): Promise<void> {
     if (
       event.type === 'hazard.activated' ||
       event.type === 'hazard.cleared' ||
       event.type === 'dispatch.released'
     ) {
-      await this.checkFleet(ctx.getWorld(), ctx, event.id);
+      await this.checkFleet(ctx.getWorld(), ctx, event.id, event.type === 'hazard.cleared');
     }
   }
 
   async onTick(world: WorldSnapshot, ctx: AgentContext): Promise<void> {
-    await this.checkFleet(world, ctx);
+    const checkHolding = world.simTimeS - this.lastHoldingCheckSimS >= 30;
+    await this.checkFleet(world, ctx, undefined, checkHolding);
   }
 
   private async checkFleet(
     world: WorldSnapshot,
     ctx: AgentContext,
     parentEventId?: string,
+    checkHolding = false,
   ): Promise<void> {
+    if (checkHolding) {
+      this.lastHoldingCheckSimS = world.simTimeS;
+    }
+
     const activeHazards = world.hazards.filter((h) => h.clearedSim === undefined);
     const routesById = new Map(world.routes.map((r) => [r.id, r]));
 
@@ -41,13 +49,23 @@ export class NavigatorAgent implements Agent {
         if (route === undefined) continue;
         const points = decodePolyline(route.polyline);
         const hitZones = activeHazards
-          .filter((h) => polylineIntersectsPolygon(points, h.polygon))
+          .filter((h) => {
+            // Avoid an infinite reroute loop when a detour is actively exiting an enclosing hazard
+            if (route.variant === 'detour' && pointInPolygon(vehicle.loc, h.polygon)) {
+              return false;
+            }
+            return polylineIntersectsPolygon(points, h.polygon);
+          })
           .map((h) => h.zoneId);
 
         if (hitZones.length > 0) {
           await this.rerouteVehicle(vehicle, route, hitZones, world, ctx, parentEventId);
         }
-      } else if (vehicle.state === 'holding' && vehicle.targetCampId !== undefined) {
+      } else if (
+        checkHolding &&
+        vehicle.state === 'holding' &&
+        vehicle.targetCampId !== undefined
+      ) {
         await this.tryResumeHoldingVehicle(vehicle, world, ctx, parentEventId);
       }
     }
@@ -96,7 +114,6 @@ export class NavigatorAgent implements Agent {
       criteria[key] = `Detour (+${String(extraMin)} min, ${String(r.distanceM)} m)`;
     });
     criteria.hold_in_place = 'Hold vehicle in place until floodwaters recede';
-    criteria.return_to_depot = 'Return vehicle to home depot';
 
     const firstDetour = candidates[0];
     const defaultChoice = !blocked && firstDetour !== undefined ? 'detour_1' : 'hold_in_place';
@@ -115,7 +132,6 @@ export class NavigatorAgent implements Agent {
 
     const ruleProbs: Record<string, number> = {
       hold_in_place: defaultChoice === 'hold_in_place' ? 0.85 : 0.05,
-      return_to_depot: 0.05,
     };
     for (const key of detourLabels.keys()) {
       ruleProbs[key] = key === defaultChoice ? 0.85 : 0.05;
@@ -156,11 +172,13 @@ export class NavigatorAgent implements Agent {
     };
 
     const decision = await ctx.decide(req);
+    const latestWorld = ctx.getWorld();
+    const latestVehicle = latestWorld.fleet.find((v) => v.id === vehicle.id) ?? vehicle;
     const choiceAns = decision.answers.detour_choice;
     const safeAns = decision.answers.detour_stays_safe;
     const pickedKey = choiceAns?.type === 'choice' ? choiceAns.top : defaultChoice;
     const pickedRoute = detourLabels.get(pickedKey);
-    const staysSafe = safeAns?.type === 'noul' ? safeAns.p >= 0.5 : true;
+    const staysSafe = safeAns?.type === 'noul' ? safeAns.p >= 0.5 : false;
 
     if (pickedRoute !== undefined && staysSafe) {
       const detourRoute: RoutePlan = {
@@ -172,7 +190,7 @@ export class NavigatorAgent implements Agent {
       ctx.dispatch({
         type: 'update_vehicle',
         vehicle: {
-          ...vehicle,
+          ...latestVehicle,
           routeId: detourRoute.id,
           progressM: 0,
           state: 'enroute',
@@ -180,7 +198,7 @@ export class NavigatorAgent implements Agent {
       });
       ctx.dispatch({
         type: 'patch_kpis',
-        patch: { reroutesCount: world.kpis.reroutesCount + 1 },
+        patch: { reroutesCount: latestWorld.kpis.reroutesCount + 1 },
       });
       const replannedEvt = ctx.emit({
         agent: this.id,
@@ -200,7 +218,7 @@ export class NavigatorAgent implements Agent {
     } else {
       ctx.dispatch({
         type: 'update_vehicle',
-        vehicle: { ...vehicle, state: 'holding' },
+        vehicle: { ...latestVehicle, state: 'holding' },
       });
       ctx.emit({
         agent: this.id,
@@ -225,7 +243,7 @@ export class NavigatorAgent implements Agent {
         lastCached: decision.cached,
         lastLatencyMs: decision.latencyMs,
         lastConfidence: choiceAns?.confidence,
-        updatedSim: world.simTimeS,
+        updatedSim: latestWorld.simTimeS,
       },
     });
   }
@@ -236,6 +254,16 @@ export class NavigatorAgent implements Agent {
     ctx: AgentContext,
     parentEventId?: string,
   ): Promise<void> {
+    // Never bypass a pending human override decision for this vehicle's order
+    if (vehicle.orderId !== undefined) {
+      const order = world.orders.find((o) => o.id === vehicle.orderId);
+      if (
+        order !== undefined &&
+        world.overrides.some((o) => o.status === 'pending' && o.decisionId === order.decisionId)
+      ) {
+        return;
+      }
+    }
     const camp = world.camps.find((c) => c.id === vehicle.targetCampId);
     if (camp === undefined) return;
 

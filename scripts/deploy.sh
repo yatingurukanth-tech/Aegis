@@ -15,7 +15,7 @@ gcloud run deploy "${SERVICE_NAME}" \
   --memory 512Mi \
   --cpu 1 \
   --timeout 3600 \
-  --set-env-vars NODE_ENV=production,MAP_PROVIDER=auto,PERSISTENCE=firestore \
+  --set-env-vars NODE_ENV=production,MAP_PROVIDER=auto,PERSISTENCE=memory \
   --set-secrets CLOUDFLARE_API_TOKEN=cf-token:latest,GEMINI_API_KEY=gemini-key:latest,MAPS_API_KEY=maps-key:latest,CLOUDFLARE_ACCOUNT_ID=cf-account:latest
 
 SERVICE_URL="$(gcloud run services describe "${SERVICE_NAME}" --region "${REGION}" --format='value(status.url)')"

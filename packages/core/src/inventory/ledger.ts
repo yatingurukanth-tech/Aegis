@@ -53,7 +53,7 @@ export function reserveStock(depot: Depot, items: SupplyItems): { ok: boolean; d
   const avail = availableStock(depot);
   for (const key of SUPPLY_ITEMS) {
     const qty = items[key] ?? 0;
-    if (qty > avail[key]) {
+    if (!Number.isFinite(qty) || qty < 0 || qty > avail[key]) {
       return { ok: false, depot };
     }
   }
@@ -82,7 +82,8 @@ export function releaseStock(depot: Depot, items: SupplyItems): Depot {
   const prevReserved = depot.reserved ?? {};
   const nextReserved: SupplyItems = {};
   for (const key of SUPPLY_ITEMS) {
-    const qty = items[key] ?? 0;
+    const rawQty = items[key] ?? 0;
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
     const current = prevReserved[key] ?? 0;
     const updated = Math.max(0, current - qty);
     if (updated > 0) {
@@ -104,7 +105,8 @@ export function commitStock(depot: Depot, items: SupplyItems): Depot {
   const nextReserved: SupplyItems = {};
 
   for (const key of SUPPLY_ITEMS) {
-    const qty = items[key] ?? 0;
+    const rawQty = items[key] ?? 0;
+    const qty = Number.isFinite(rawQty) && rawQty > 0 ? rawQty : 0;
     if (qty > 0) {
       nextStock[key] = Math.max(0, nextStock[key] - qty);
     }
@@ -211,25 +213,47 @@ export function planFulfillment(
   camp: Camp,
   exposureFn?: (depotId: string, campId: string) => HazardExposure,
 ): FulfillmentResult {
+  // Precompute per-depot distance, hazard exposure, and relevant stock once instead of inside sort comparators.
+  const requestedItems = SUPPLY_ITEMS.filter((item) => (request.items[item] ?? 0) > 0);
+  const depotMetrics = new Map<
+    string,
+    { distM: number; expRank: number; requestedScore: number }
+  >();
+
+  for (const d of depots) {
+    const avail = availableStock(d);
+    let requestedScore = 0;
+    for (const item of requestedItems) {
+      const need = request.items[item] ?? 0;
+      if (need > 0) {
+        requestedScore += Math.min(1, avail[item] / need);
+      }
+    }
+    depotMetrics.set(d.id, {
+      distM: haversineM(d.loc, camp.loc),
+      expRank: exposureFn ? exposureRank(exposureFn(d.id, camp.id)) : 0,
+      requestedScore,
+    });
+  }
+
   const byNearest = [...depots].sort(
-    (a, b) => haversineM(a.loc, camp.loc) - haversineM(b.loc, camp.loc),
+    (a, b) => (depotMetrics.get(a.id)?.distM ?? 0) - (depotMetrics.get(b.id)?.distM ?? 0),
   );
 
   const bySafest = [...depots].sort((a, b) => {
-    const expA = exposureFn ? exposureRank(exposureFn(a.id, camp.id)) : 0;
-    const expB = exposureFn ? exposureRank(exposureFn(b.id, camp.id)) : 0;
-    if (expA !== expB) return expA - expB;
-    return haversineM(a.loc, camp.loc) - haversineM(b.loc, camp.loc);
+    const mA = depotMetrics.get(a.id);
+    const mB = depotMetrics.get(b.id);
+    const expDiff = (mA?.expRank ?? 0) - (mB?.expRank ?? 0);
+    if (expDiff !== 0) return expDiff;
+    return (mA?.distM ?? 0) - (mB?.distM ?? 0);
   });
 
   const byLargestStock = [...depots].sort((a, b) => {
-    const availA = availableStock(a);
-    const availB = availableStock(b);
-    const scoreA =
-      availA.water_l + availA.food_kits * 10 + availA.med_kits * 20 + availA.generators * 500;
-    const scoreB =
-      availB.water_l + availB.food_kits * 10 + availB.med_kits * 20 + availB.generators * 500;
-    return scoreB - scoreA;
+    const mA = depotMetrics.get(a.id);
+    const mB = depotMetrics.get(b.id);
+    const scoreDiff = (mB?.requestedScore ?? 0) - (mA?.requestedScore ?? 0);
+    if (scoreDiff !== 0) return scoreDiff;
+    return (mA?.distM ?? 0) - (mB?.distM ?? 0);
   });
 
   const planA = allocateAcrossDepots(request, byNearest, camp, exposureFn);

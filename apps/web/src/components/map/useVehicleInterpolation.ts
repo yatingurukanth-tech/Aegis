@@ -25,13 +25,17 @@ export function useVehicleInterpolation(
   vehicles: readonly Vehicle[] | undefined,
 ): Record<string, LatLng> {
   const interpRef = useRef<Map<string, VehicleInterpEntry>>(new Map());
+  const lastDisplayedRef = useRef<Record<string, LatLng>>({});
   const [displayLocs, setDisplayLocs] = useState<Record<string, LatLng>>({});
 
   useEffect(() => {
     const list = vehicles ?? [];
     if (list.length === 0) {
       interpRef.current.clear();
-      setDisplayLocs({});
+      if (Object.keys(lastDisplayedRef.current).length > 0) {
+        lastDisplayedRef.current = {};
+        setDisplayLocs({});
+      }
       return;
     }
 
@@ -87,12 +91,21 @@ export function useVehicleInterpolation(
     }
 
     if (!needsAnimation) {
+      let changed = false;
       const next: Record<string, LatLng> = {};
       for (const v of list) {
         const entry = interpRef.current.get(v.id);
-        next[v.id] = entry ? entry.current : v.loc;
+        const loc = entry ? entry.current : v.loc;
+        next[v.id] = loc;
+        const prevDisplayed = lastDisplayedRef.current[v.id];
+        if (!prevDisplayed || prevDisplayed.lat !== loc.lat || prevDisplayed.lng !== loc.lng) {
+          changed = true;
+        }
       }
-      setDisplayLocs(next);
+      if (changed || Object.keys(lastDisplayedRef.current).length !== list.length) {
+        lastDisplayedRef.current = next;
+        setDisplayLocs(next);
+      }
       return;
     }
 
@@ -121,6 +134,7 @@ export function useVehicleInterpolation(
         }
       }
 
+      lastDisplayedRef.current = next;
       setDisplayLocs(next);
       if (stillMoving) {
         rafId = requestAnimationFrame(step);

@@ -1,15 +1,25 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
+import { createLogger, parseEnv } from './infra/index.js';
 
-const port = Number(process.env.PORT ?? 8080);
-const app = createApp();
+const env = parseEnv(process.env);
+const logger = createLogger({ level: env.LOG_LEVEL, service: 'aegis-swarm' });
+const app = createApp({ env, logger });
 
-serve({ fetch: app.fetch, port }, (info) => {
-  process.stdout.write(
-    `${JSON.stringify({
-      severity: 'INFO',
-      message: 'AEGIS SWARM server listening',
-      port: info.port,
-    })}\n`,
-  );
+const server = serve({ fetch: app.fetch, port: env.PORT }, (info) => {
+  logger.info('server.listening', { port: info.port });
+});
+
+const shutdown = (signal: string): void => {
+  logger.info('server.shutdown', { signal });
+  server.close(() => {
+    process.exit(0);
+  });
+};
+
+process.on('SIGTERM', () => {
+  shutdown('SIGTERM');
+});
+process.on('SIGINT', () => {
+  shutdown('SIGINT');
 });

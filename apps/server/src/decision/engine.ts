@@ -166,8 +166,8 @@ function applySafeDefaultToAnswer(
   if (spec.type === 'score' && safe.type === 'score' && existing.type === 'score') {
     return {
       type: 'score',
-      level: typeof safeDefault === 'number' ? safe.level : existing.level,
-      probs: existing.probs,
+      level: safe.level,
+      probs: safe.probs,
       confidence: existing.confidence,
     };
   }
@@ -190,7 +190,7 @@ function findLowConfidenceQuestions(
 
     const isLowConf =
       ans.type === 'noul'
-        ? ans.p > 1 - confidenceMin && ans.p < confidenceMin
+        ? ans.confidence < confidenceMin || (ans.p > 1 - confidenceMin && ans.p < confidenceMin)
         : ans.confidence < confidenceMin;
 
     if (isLowConf) {
@@ -303,19 +303,21 @@ export class DecisionEngine {
 
     // 1. In-memory LRU cache lookup
     const cachedEntry = this.cache.get(stateHash);
-    if (cachedEntry && this.now() - cachedEntry.createdAtMs < this.cacheTtlMs) {
-      // Refresh LRU order
+    if (cachedEntry) {
+      if (this.now() - cachedEntry.createdAtMs < this.cacheTtlMs) {
+        this.cache.delete(stateHash);
+        this.cache.set(stateHash, cachedEntry);
+        return {
+          ...cachedEntry.result,
+          id,
+          cached: true,
+          latencyMs: 0,
+          overrides: [],
+          stateHash,
+          ladder: [cachedEntry.result.provider],
+        };
+      }
       this.cache.delete(stateHash);
-      this.cache.set(stateHash, cachedEntry);
-      return {
-        ...cachedEntry.result,
-        id,
-        cached: true,
-        latencyMs: 0,
-        overrides: [],
-        stateHash,
-        ladder: [cachedEntry.result.provider],
-      };
     }
 
     // 2. Recorded fixture lookup
@@ -479,8 +481,8 @@ export class DecisionEngine {
       ...(usage ? { usage } : {}),
     };
 
-    // Only cache confident, non-overridden decisions
-    if (lowConfidence.length === 0) {
+    // Only cache confident, non-overridden AI decisions (never cache Tier 4 rules fallback)
+    if (chosenProvider !== 'rules' && lowConfidence.length === 0) {
       if (this.cache.size >= this.maxCacheEntries) {
         const oldestKey = this.cache.keys().next().value;
         if (oldestKey !== undefined) {

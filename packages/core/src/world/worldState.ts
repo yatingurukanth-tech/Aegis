@@ -297,6 +297,7 @@ export function stepWorld(world: WorldSnapshot, dtRealS: number): StepWorldResul
   const activeHazards = world.hazards.filter((h) => h.clearedSim === undefined);
   const routesById = new Map(world.routes.map((r) => [r.id, r]));
   const arrivedVehicleIds: string[] = [];
+  const deliveredOrderIds = new Set<string>();
   let exposureAddedS = 0;
   let deliveredDelta = 0;
 
@@ -308,6 +309,9 @@ export function stepWorld(world: WorldSnapshot, dtRealS: number): StepWorldResul
       arrivedVehicleIds.push(moved.id);
       if (prevState === 'enroute' && moved.state === 'delivered') {
         deliveredDelta += 1;
+        if (moved.orderId !== undefined) {
+          deliveredOrderIds.add(moved.orderId);
+        }
       }
     }
 
@@ -323,11 +327,28 @@ export function stepWorld(world: WorldSnapshot, dtRealS: number): StepWorldResul
     return moved;
   });
 
+  let nextOrders = world.orders;
+  let nextRequests = world.requests;
+  if (deliveredOrderIds.size > 0) {
+    const deliveredRequestIds = new Set<string>();
+    nextOrders = world.orders.map((order) => {
+      if (!deliveredOrderIds.has(order.id)) return order;
+      deliveredRequestIds.add(order.requestId);
+      return { ...order, status: 'delivered' as const };
+    });
+    nextRequests = world.requests.map((req) => {
+      if (!deliveredRequestIds.has(req.id) || req.status === 'rejected') return req;
+      return { ...req, status: 'delivered' as const };
+    });
+  }
+
   return {
     world: {
       ...world,
       simTimeS: clock.simTimeS,
       fleet: nextFleet,
+      orders: nextOrders,
+      requests: nextRequests,
       kpis: {
         ...world.kpis,
         ordersDelivered: world.kpis.ordersDelivered + deliveredDelta,

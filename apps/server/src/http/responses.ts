@@ -11,7 +11,7 @@ export type HttpApp = Hono<HttpEnv>;
 type AppContext = Context<HttpEnv>;
 
 export function getRequestId(c: AppContext): string {
-  return c.get('requestId') || c.req.header('x-request-id') || crypto.randomUUID();
+  return c.get('requestId') || crypto.randomUUID();
 }
 
 export function errorJson(
@@ -55,17 +55,43 @@ export async function readJsonBodyWithLimit(
     }
   }
 
-  const rawText = await c.req.text();
-  if (Buffer.byteLength(rawText, 'utf8') > maxBytes) {
-    return {
-      ok: false,
-      response: errorJson(
-        c,
-        413,
-        'PAYLOAD_TOO_LARGE',
-        `Request body exceeds ${String(maxBytes)} byte limit`,
-      ),
-    };
+  const bodyStream = c.req.raw.body as ReadableStream<Uint8Array> | null;
+  let rawText = '';
+  if (bodyStream !== null) {
+    const reader = bodyStream.getReader();
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    for (let step = await reader.read(); !step.done; step = await reader.read()) {
+      const value = step.value;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return {
+          ok: false,
+          response: errorJson(
+            c,
+            413,
+            'PAYLOAD_TOO_LARGE',
+            `Request body exceeds ${String(maxBytes)} byte limit`,
+          ),
+        };
+      }
+      chunks.push(value);
+    }
+    rawText = Buffer.concat(chunks, totalBytes).toString('utf8');
+  } else {
+    rawText = await c.req.text();
+    if (Buffer.byteLength(rawText, 'utf8') > maxBytes) {
+      return {
+        ok: false,
+        response: errorJson(
+          c,
+          413,
+          'PAYLOAD_TOO_LARGE',
+          `Request body exceeds ${String(maxBytes)} byte limit`,
+        ),
+      };
+    }
   }
 
   try {
