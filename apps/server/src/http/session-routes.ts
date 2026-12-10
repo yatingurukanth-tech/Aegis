@@ -2,7 +2,7 @@ import { CommandSchema, CreateSessionRequestSchema } from '@aegis/core';
 import { streamSSE } from 'hono/streaming';
 import { extractClientIp } from '../budget/index.js';
 import type { SessionManager } from '../sessions/index.js';
-import { errorJson, readJsonBodyWithLimit, type HttpApp } from './responses.js';
+import { VALID_ID_RE, errorJson, readJsonBodyWithLimit, type HttpApp } from './responses.js';
 
 const MAX_API_BODY_BYTES = 64 * 1024;
 const SSE_HEARTBEAT_MS = 15_000;
@@ -48,11 +48,17 @@ export function registerSessionRoutes(app: HttpApp, sessionManager: SessionManag
 
   app.get('/api/sessions/:id/snapshot', (c) => {
     const sessionId = c.req.param('id');
+    if (!VALID_ID_RE.test(sessionId)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Invalid sessionId format');
+    }
     return c.json(sessionManager.getSnapshot(sessionId));
   });
 
   app.post('/api/sessions/:id/commands', async (c) => {
     const sessionId = c.req.param('id');
+    if (!VALID_ID_RE.test(sessionId)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Invalid sessionId format');
+    }
     const bodyResult = await readJsonBodyWithLimit(c, MAX_API_BODY_BYTES);
     if (!bodyResult.ok) return bodyResult.response;
 
@@ -67,12 +73,18 @@ export function registerSessionRoutes(app: HttpApp, sessionManager: SessionManag
 
   app.get('/api/sessions/:id/brief', async (c) => {
     const sessionId = c.req.param('id');
+    if (!VALID_ID_RE.test(sessionId)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Invalid sessionId format');
+    }
     const brief = await sessionManager.generateBrief(sessionId);
     return c.json(brief);
   });
 
   app.get('/api/sessions/:id/stream', (c) => {
     const sessionId = c.req.param('id');
+    if (!VALID_ID_RE.test(sessionId)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Invalid sessionId format');
+    }
     sessionManager.getSnapshot(sessionId);
 
     const lastEventId = c.req.header('last-event-id');

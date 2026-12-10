@@ -36,6 +36,7 @@ export function OverrideDrawer() {
   const role = useSwarmStore((s) => s.role);
   const overrideDrawerOpen = useSwarmStore((s) => s.overrideDrawerOpen);
   const setOverrideDrawerOpen = useSwarmStore((s) => s.setOverrideDrawerOpen);
+  const inspectDecision = useSwarmStore((s) => s.inspectDecision);
   const sendCommand = useSwarmStore((s) => s.sendCommand);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLElement | null>(null);
@@ -255,6 +256,15 @@ export function OverrideDrawer() {
                         <span className={getStatusBadgeClass(item.status)}>
                           {getStatusLabel(item.status)}
                         </span>
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => {
+                            inspectDecision(item.decisionId);
+                          }}
+                        >
+                          Inspect Decision
+                        </button>
                       </div>
                     </div>
 

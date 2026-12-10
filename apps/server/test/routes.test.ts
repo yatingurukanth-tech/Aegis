@@ -308,4 +308,32 @@ describe('Server REST, Security & SSE routes', () => {
       manager.dispose();
     }
   });
+
+  it('rejects malformed sessionId and oversized chunked streams without Content-Length', async () => {
+    const { app, sessionManager } = createTestHarness();
+    try {
+      const badBudget = await app.request('/api/budget?sessionId=bad$id');
+      expect(badBudget.status).toBe(400);
+
+      const badSession = await app.request('/api/sessions/bad$id/snapshot');
+      expect(badSession.status).toBe(400);
+
+      // Stream >64KB without Content-Length header -> must abort with 413 PAYLOAD_TOO_LARGE
+      const encoder = new TextEncoder();
+      const oversizedStream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(encoder.encode(`{"mode":"demo","pad":"${'a'.repeat(70_000)}"}`));
+          controller.close();
+        },
+      });
+      const res = await app.request('/api/sessions', {
+        method: 'POST',
+        body: oversizedStream,
+        duplex: 'half',
+      });
+      expect(res.status).toBe(413);
+    } finally {
+      sessionManager.dispose();
+    }
+  });
 });

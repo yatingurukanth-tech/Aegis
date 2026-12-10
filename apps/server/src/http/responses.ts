@@ -10,6 +10,8 @@ type HttpEnv = { Variables: AppVariables };
 export type HttpApp = Hono<HttpEnv>;
 type AppContext = Context<HttpEnv>;
 
+export const VALID_ID_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+
 export function getRequestId(c: AppContext): string {
   return c.get('requestId') || crypto.randomUUID();
 }

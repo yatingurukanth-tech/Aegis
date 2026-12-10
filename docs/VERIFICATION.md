@@ -1,25 +1,25 @@
 # AEGIS SWARM — Test Suite & Verification Report
 
-This document records every automated verification check and all **117 unit, integration, and UI tests** across **20 test files** executed against `main`.
+This document records every automated verification check and all **120 unit, integration, and UI tests** across **20 test files** executed against `main`.
 
 ## 1. Repository & Build Verification Gates
 
-| Check                         | Command                              | Outcome | Observed Output                                                                                 |
-| :---------------------------- | :----------------------------------- | :------ | :---------------------------------------------------------------------------------------------- |
-| **Single-Branch & Remote**    | `node scripts/verify-submission.mjs` | PASS    | Only `main` / `origin/main` (`https://github.com/yatingurukanth-tech/Aegis.git`)                |
-| **Repo Size Cap (`< 10 MB`)** | `npm run check:size`                 | PASS    | Tracked `1.12 MB`, `.git` `0.85 MB`, combined `1.98 MB` (`< 10 MB` cap)                         |
-| **Secret Scan (+ History)**   | `npm run check:secrets -- --history` | PASS    | Scanned `177` files + full Git history (`0` alerts)                                             |
-| **Formatting**                | `npm run format:check`               | PASS    | All matched files conform to `.prettierrc`                                                      |
-| **Strict Typecheck**          | `npm run typecheck`                  | PASS    | `@aegis/core`, `@aegis/server`, `@aegis/web` (`strict: true`, `noUncheckedIndexedAccess: true`) |
-| **Linting**                   | `npm run lint`                       | PASS    | ESLint (`0` errors, `0` warnings)                                                               |
-| **Production Build**          | `npm run build`                      | PASS    | Built `@aegis/core`, `@aegis/server`, `@aegis/web` (`vite build`)                               |
-| **Full Test Suite**           | `npx vitest run --reporter=verbose`  | PASS    | **20 test files, 117 tests passed**                                                             |
+| Check                         | Command                              | Outcome | Observed Output                                                                  |
+| :---------------------------- | :----------------------------------- | :------ | :------------------------------------------------------------------------------- |
+| **Single-Branch & Remote**    | `node scripts/verify-submission.mjs` | PASS    | Only `main` / `origin/main` (`https://github.com/yatingurukanth-tech/Aegis.git`) |
+| **Repo Size Cap (`< 10 MB`)** | `npm run check:size`                 | PASS    | Tracked `1.15 MB`, `.git` `1.03 MB`, combined `2.18 MB` (`< 10 MB` cap)          |
+| **Secret Scan (+ History)**   | `npm run check:secrets -- --history` | PASS    | Scanned `179` files + full Git history (`0` alerts)                              |
+| **Formatting**                | `npm run format:check`               | PASS    | All matched files conform to `.prettierrc`                                       |
+| **Strict Typecheck**          | `npm run typecheck`                  | PASS    | `@aegis/core`, `@aegis/server`, `@aegis/web`, and root `tsconfig.json`           |
+| **Linting**                   | `npm run lint`                       | PASS    | ESLint (`0` errors, `0` warnings)                                                |
+| **Production Build**          | `npm run build`                      | PASS    | Built `@aegis/core`, `@aegis/server`, `@aegis/web` (`vite build`)                |
+| **Full Test Suite**           | `npx vitest run --reporter=verbose`  | PASS    | **20 test files, 120 tests passed**                                              |
 
 ---
 
-## 2. Complete Test Inventory (`20` Files · `117` Tests)
+## 2. Complete Test Inventory (`20` Files · `120` Tests)
 
-### `@aegis/core` (`7` files · `30` tests)
+### `@aegis/core` (`7` files · `31` tests)
 
 1. **`packages/core/test/smoke.test.ts` (`1` test)**
    - `@aegis/core bootstrap > exposes project constants and mode schema` — **PASS**
@@ -50,16 +50,17 @@ This document records every automated verification check and all **117 unit, int
    - `rules, inventory, motion, and cloudburst scenario > computes rulesDanger with underpass bump and 2-step hysteresis` — **PASS**
    - `rules, inventory, motion, and cloudburst scenario > splits water orders across depots when Central depot has a shortfall` — **PASS**
    - `rules, inventory, motion, and cloudburst scenario > advances vehicles at 30 km/h and produces deterministic cloudburst curves` — **PASS**
-6. **`packages/core/test/agents.test.ts` (`2` tests)**
+6. **`packages/core/test/agents.test.ts` (`3` tests)**
    - `MessageBus and 4 autonomous agents > maintains a 500-event ring buffer, replays since seq, and isolates agent errors` — **PASS**
    - `MessageBus and 4 autonomous agents > runs Sentinel, Broker, Navigator, and Commander end-to-end with low-confidence override` — **PASS**
+   - `MessageBus and 4 autonomous agents > prevents Navigator infinite reroute loops inside enclosing hazards and respects pending overrides` — **PASS**
 7. **`packages/core/test/mockServer.test.ts` (`4` tests)**
    - `mockServer fixtures > builds valid demo and live WorldSnapshots that survive JSON round-trip` — **PASS**
    - `mockServer fixtures > validates MOCK_BUDGET_SNAPSHOT` — **PASS**
    - `mockServer fixtures > includes snapshot, tick, budget, and all key agent_event kinds in MOCK_SSE_EVENTS` — **PASS**
    - `mockServer fixtures > formats and parses the full mock SSE stream cleanly` — **PASS**
 
-### `@aegis/server` (`9` files · `69` tests)
+### `@aegis/server` (`9` files · `70` tests)
 
 8. **`apps/server/test/infra.test.ts` (`16` tests)**
    - `infra/errors > classifies retryability accurately via isRetryableCode` — **PASS**
@@ -130,17 +131,18 @@ This document records every automated verification check and all **117 unit, int
     - `@aegis/server healthz and SPA serving > serves a JavaScript asset with the production cache policy` — **PASS**
     - `@aegis/server healthz and SPA serving > returns 404 JSON (not SPA HTML) for unknown /api/* routes` — **PASS**
     - `@aegis/server healthz and SPA serving > returns 404 JSON for missing /assets/* files and blocks traversal attempts` — **PASS**
-15. **`apps/server/test/routes.test.ts` (`6` tests)**
+15. **`apps/server/test/routes.test.ts` (`7` tests)**
     - `Server REST, Security & SSE routes > serves /healthz, /api/config, /api/scenarios, /api/budget with security headers` — **PASS**
     - `Server REST, Security & SSE routes > creates sessions, enforces 3/IP limit, and returns 404/400/413 envelopes` — **PASS**
     - `Server REST, Security & SSE routes > enforces per-IP 30 req/min rate limit using rightmost X-Forwarded-For` — **PASS**
     - `Server REST, Security & SSE routes > streams SSE snapshot and supports Last-Event-ID replay without compression` — **PASS**
     - `Server REST, Security & SSE routes > serves on-demand brief, handles create_request & resolve_override conflicts, and blocks path traversal` — **PASS**
     - `Server REST, Security & SSE routes > propagates live Open-Meteo cell-* telemetry into zoneStates in /live mode` — **PASS**
+    - `Server REST, Security & SSE routes > rejects malformed sessionId and oversized chunked streams without Content-Length` — **PASS**
 16. **`apps/server/test/cloudburst.integration.test.ts` (`1` test)**
     - `Cloudburst 60 sim-min end-to-end integration > runs 60 sim-min headlessly in <5s with Musi hazard activate/clear, Central split, safe reroute, Begumpet override, and brief` — **PASS**
 
-### `@aegis/web` (`4` files · `18` tests)
+### `@aegis/web` (`4` files · `19` tests)
 
 17. **`apps/web/test/app.test.ts` (`1` test)**
     - `@aegis/web bootstrap > resolves workspace core dependency` — **PASS**
@@ -156,7 +158,7 @@ This document records every automated verification check and all **117 unit, int
     - `mission control session lifecycle > keeps replayed timeline entries without rewinding the new stream snapshot` — **PASS**
     - `mission control session lifecycle > keeps the reset snapshot when a refresh from before the reset arrives late` — **PASS**
     - `mission control session lifecycle > refreshes deliveries and coalesces changes that arrive during a refresh` — **PASS**
-20. **`apps/web/test/components.test.ts` (`7` tests)**
+20. **`apps/web/test/components.test.ts` (`8` tests)**
     - `AEGIS SWARM Web UI & Mock SSE integration > renders full mission control layout with skip link, landmarks, tables, and attribution` — **PASS**
     - `AEGIS SWARM Web UI & Mock SSE integration > executes demo commands and rejects demo-only commands in live mode` — **PASS**
     - `AEGIS SWARM Web UI & Mock SSE integration > normalizes @aegis/core P4 WorldSnapshot fields (simTimeS, paused, fleet, weatherObs)` — **PASS**
@@ -164,3 +166,4 @@ This document records every automated verification check and all **117 unit, int
     - `AEGIS SWARM Web UI & Mock SSE integration > wires live /api/config, /api/sessions, /commands, /stream and recreates on 404` — **PASS**
     - `AEGIS SWARM Web UI & Mock SSE integration > decodes encoded route polylines, normalizes briefs, and hides main on mobile timeline tab` — **PASS**
     - `AEGIS SWARM Web UI & Mock SSE integration > renders accessible ARIA roles across MapCanvas, DispatchBoard, TimelinePanel, OverrideDrawer, DecisionModal, and WeatherCharts` — **PASS**
+    - `AEGIS SWARM Web UI & Mock SSE integration > preserves SwarmPanel decision lookup after non-decision handoffs and clears store errors` — **PASS**

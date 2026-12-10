@@ -11,7 +11,7 @@ import { OpenMeteoClient } from './providers/openmeteo.js';
 import { RoutingService } from './routing/index.js';
 import { SessionError, SessionManager, toCoreBudgetSnapshot } from './sessions/index.js';
 
-import { errorJson, getRequestId, type HttpApp } from './http/responses.js';
+import { VALID_ID_RE, errorJson, getRequestId, type HttpApp } from './http/responses.js';
 import { registerSessionRoutes } from './http/session-routes.js';
 import { registerStaticWeb } from './http/static-web.js';
 
@@ -195,6 +195,9 @@ export function createApp(options?: CreateAppOptions): HttpApp {
 
   app.get('/api/budget', (c) => {
     const sessionId = c.req.query('sessionId');
+    if (sessionId !== undefined && !VALID_ID_RE.test(sessionId)) {
+      return errorJson(c, 400, 'VALIDATION_ERROR', 'Invalid sessionId format');
+    }
     return c.json(toCoreBudgetSnapshot(budget, sessionId));
   });
 

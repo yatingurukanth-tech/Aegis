@@ -16,6 +16,7 @@ import {
   formatZoneMapLabel,
 } from '../src/components/map/mapGeometry.js';
 import { OverrideDrawer } from '../src/components/OverrideDrawer.js';
+import { SwarmPanel, getLatestAgentDecisionEvent } from '../src/components/SwarmPanel.js';
 import { TimelinePanel } from '../src/components/TimelinePanel.js';
 import { WeatherCharts } from '../src/components/WeatherCharts.js';
 import { createMockEvents, createMockSnapshot } from '../src/lib/mockSse.js';
@@ -453,5 +454,20 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
       inspectedDecisionId: null,
       role: 'commander',
     });
+  });
+
+  it('preserves SwarmPanel decision lookup after non-decision handoffs and clears store errors', () => {
+    const events = createMockEvents('demo');
+    const latestSentinelDecision = getLatestAgentDecisionEvent(events, 'sentinel');
+    expect(latestSentinelDecision?.decisionId).toBe('dec-sentinel-mock-1');
+
+    // React 19 SSR reads Zustand getInitialState(), so test SwarmPanel markup + store clearError directly
+    const swarmHtml = renderToStaticMarkup(createElement(SwarmPanel));
+    expect(swarmHtml).toContain('Agent Swarm');
+
+    useSwarmStore.setState({ lastError: 'Simulated transient error' });
+    expect(useSwarmStore.getState().lastError).toBe('Simulated transient error');
+    useSwarmStore.getState().clearError();
+    expect(useSwarmStore.getState().lastError).toBeNull();
   });
 });

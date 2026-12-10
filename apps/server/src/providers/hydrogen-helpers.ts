@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { normalizeForHash, sha256CanonicalHex } from '../infra/index.js';
 
 export const HYDROGEN_MAX_HEADLINE_LEN = 140 as const;
 export const HYDROGEN_MAX_ITEM_LEN = 200 as const;
@@ -145,6 +145,8 @@ export const HydrogenTextOutputSchema = RawHydrogenTextOutputSchema.transform((r
 
 export type HydrogenTextOutput = z.infer<typeof HydrogenTextOutputSchema>;
 
+export { normalizeForHash };
+
 function finiteNumber(value: number, fallback = 0): number {
   return Number.isFinite(value) ? value : fallback;
 }
@@ -155,27 +157,9 @@ function roundOneDecimal(value: number): number {
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
-/** Normalizes arbitrary telemetry values (1 dp floats, sorted keys) for deterministic hashing. */
-export function normalizeForHash(value: unknown): unknown {
-  if (typeof value === 'number') return roundOneDecimal(value);
-  if (typeof value === 'string' || typeof value === 'boolean' || value === null) return value;
-  if (Array.isArray(value)) return value.map((item) => normalizeForHash(item));
-  if (typeof value === 'object') {
-    const record = value as Record<string, unknown>;
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(record).sort()) {
-      const prop = record[key];
-      if (prop !== undefined) sorted[key] = normalizeForHash(prop);
-    }
-    return sorted;
-  }
-  return null;
-}
-
 /** Computes a stable SHA-256 cache key for a Hydrogen brief or PO rationale input. */
 export function hashHydrogenInput(kind: 'brief' | 'po_rationale', input: unknown): string {
-  const canonical = JSON.stringify({ kind, input: normalizeForHash(input) });
-  return createHash('sha256').update(canonical).digest('hex');
+  return sha256CanonicalHex({ kind, input });
 }
 
 export function sanitizeBriefInput(input: BriefInput): BriefInput {

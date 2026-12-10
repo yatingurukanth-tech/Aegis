@@ -21,7 +21,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "npm run typecheck -w @aegis/core && npm run typecheck -w @aegis/server && npm run typecheck -w @aegis/web",
+    "typecheck": "npm run typecheck -w @aegis/core && npm run typecheck -w @aegis/server && npm run typecheck -w @aegis/web && tsc -p tsconfig.json --noEmit",
     "check:size": "node scripts/check-size.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify:submission": "node scripts/verify-submission.mjs",

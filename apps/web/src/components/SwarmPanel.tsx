@@ -44,7 +44,7 @@ interface ProbabilitySummary {
   pct: number;
 }
 
-function getLatestAgentDecisionEvent(
+export function getLatestAgentDecisionEvent(
   events: readonly AgentEvent[],
   agentId: AgentId,
 ): AgentEvent | undefined {

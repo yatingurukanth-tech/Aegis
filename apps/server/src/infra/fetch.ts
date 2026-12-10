@@ -257,7 +257,7 @@ export async function fetchJson<T>(
       }
 
       if (!response.ok) {
-        await response.text().catch(() => '');
+        await response.body?.cancel().catch(() => undefined);
         throw mapHttpStatusError(provider, response.status);
       }
 

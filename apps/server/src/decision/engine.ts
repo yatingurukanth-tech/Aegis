@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
   type Answer,
@@ -10,7 +10,7 @@ import {
   type QuestionSpec,
 } from '@aegis/core';
 import { BudgetGovernor, estimateClefNeurons } from '../budget/index.js';
-import { resolveDataFilePath } from '../infra/index.js';
+import { normalizeForHash, resolveDataFilePath, sha256CanonicalHex } from '../infra/index.js';
 import { ClefClient, type ClefModel } from '../providers/clef.js';
 import { GeminiDecisionClient } from '../providers/gemini-decision.js';
 
@@ -30,28 +30,7 @@ const VOLATILE_TIMESTAMP_KEYS = new Set([
 ]);
 
 export function normalizeStateForHash(value: unknown): unknown {
-  if (value === null || value === undefined) {
-    return value;
-  }
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return null;
-    return Math.round(value * 10) / 10;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => normalizeStateForHash(item));
-  }
-  if (typeof value === 'object') {
-    const out: Record<string, unknown> = {};
-    const entries = Object.entries(value).sort(([a], [b]) => a.localeCompare(b));
-    for (const [key, v] of entries) {
-      if (VOLATILE_TIMESTAMP_KEYS.has(key)) continue;
-      if (v !== undefined) {
-        out[key] = normalizeStateForHash(v);
-      }
-    }
-    return out;
-  }
-  return value;
+  return normalizeForHash(value, { omitKeys: VOLATILE_TIMESTAMP_KEYS });
 }
 
 export function computeDecisionStateHash(
@@ -59,12 +38,7 @@ export function computeDecisionStateHash(
   state: unknown,
   questions: Record<string, QuestionSpec>,
 ): string {
-  const normalized = {
-    purpose,
-    state: normalizeStateForHash(state),
-    questions: normalizeStateForHash(questions),
-  };
-  return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
+  return sha256CanonicalHex({ purpose, state, questions }, { omitKeys: VOLATILE_TIMESTAMP_KEYS });
 }
 
 interface LruCacheEntry {

@@ -48,3 +48,5 @@ export {
 } from './fetch.js';
 
 export { resolveDataFilePath } from './paths.js';
+
+export { normalizeForHash, sha256CanonicalHex, type NormalizeHashOptions } from './hash.js';

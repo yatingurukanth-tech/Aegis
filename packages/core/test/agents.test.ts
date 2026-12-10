@@ -177,7 +177,107 @@ describe('MessageBus and 4 autonomous agents', () => {
     const dispatched = world.fleet.find((v) => v.orderId === order.id);
     expect(dispatched).toBeDefined();
     expect(dispatched?.state).toBe('enroute');
+    expect(world.kpis.overridesResolved).toBe(1);
     expect(world.kpis.hazardExposureSeconds).toBe(0);
     expect(bus.getEvents().some((e) => e.type === 'agent.handoff')).toBe(true);
+  });
+
+  it('prevents Navigator infinite reroute loops inside enclosing hazards and respects pending overrides', async () => {
+    let world = createInitialWorld({ sessionId: 'sess-nav-guard', mode: 'demo' });
+    const bus = new MessageBus({
+      getWorld: () => world,
+      dispatch: (action) => {
+        world = applyWorldAction(world, action);
+      },
+    });
+    bus.register(new NavigatorAgent());
+
+    const hazardZone = world.zones[0];
+    expect(hazardZone).toBeDefined();
+    if (!hazardZone) return;
+
+    world = applyWorldAction(world, {
+      type: 'upsert_hazard',
+      hazard: {
+        id: 'haz-enclosing',
+        zoneId: hazardZone.id,
+        polygon: hazardZone.polygon,
+        level: 3,
+        activatedSim: 0,
+      },
+    });
+
+    // Vehicle already on a detour route exiting an enclosing hazard must not loop route.blocked
+    world = applyWorldAction(world, {
+      type: 'upsert_route',
+      route: {
+        id: 'rt-detour-exit',
+        fromId: 'dep-central-bolarum',
+        toId: 'camp-malakpet',
+        polyline: 'obsiBo~d~M~rNnzD',
+        distanceM: 5000,
+        durationS: 600,
+        variant: 'detour',
+        source: 'fallback',
+        hazardsHit: [],
+      },
+    });
+    const baseVeh = world.fleet[0];
+    const holdVeh = world.fleet[1];
+    expect(baseVeh && holdVeh).toBeDefined();
+    if (!baseVeh || !holdVeh) return;
+
+    world = applyWorldAction(world, {
+      type: 'update_vehicle',
+      vehicle: {
+        ...baseVeh,
+        state: 'enroute',
+        loc: hazardZone.center,
+        routeId: 'rt-detour-exit',
+        targetCampId: 'camp-malakpet',
+      },
+    });
+
+    // Holding vehicle with a pending OverrideItem must not be auto-resumed
+    world = applyWorldAction(world, {
+      type: 'upsert_override',
+      item: {
+        id: 'ovr-hold-guard',
+        decisionId: 'dec-hold-guard',
+        questionId: 'release',
+        summary: 'Confirm dispatch',
+        context: 'Pending approval',
+        options: ['approve', 'reject', 'hold'],
+        safeDefault: 'hold',
+        status: 'pending',
+        createdSim: 0,
+      },
+    });
+    world = applyWorldAction(world, {
+      type: 'upsert_order',
+      order: {
+        id: 'po-hold-guard',
+        requestId: 'req-hold-guard',
+        campId: 'camp-uppal',
+        lines: [{ depotId: 'dep-central-bolarum', item: 'water_l', qty: 500 }],
+        shortfall: {},
+        rationale: 'Held',
+        decisionId: 'dec-hold-guard',
+        status: 'held',
+      },
+    });
+    world = applyWorldAction(world, {
+      type: 'update_vehicle',
+      vehicle: {
+        ...holdVeh,
+        state: 'holding',
+        orderId: 'po-hold-guard',
+        targetCampId: 'camp-uppal',
+      },
+    });
+
+    await bus.tick();
+    expect(bus.getEvents().some((e) => e.type === 'route.blocked')).toBe(false);
+    expect(world.fleet.find((v) => v.id === holdVeh.id)?.state).toBe('holding');
   });
 });
