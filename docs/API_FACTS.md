@@ -8,26 +8,26 @@
 
 ## 1. Live Probe Status
 
-| Provider | Endpoint | Status | HTTP / Latency | Fixture Saved | Notes |
-| --- | --- | --- | --- | --- | --- |
-| **Open-Meteo Forecast** | `GET https://api.open-meteo.com/v1/forecast` | **Probed Live (OK)** | `200` / `691 ms` | `packages/core/test/fixtures/openmeteo-sample.json` | 4 Hyderabad cells (`north`, `centre`, `west`, `east`) in single multi-point call |
-| **Open-Meteo Flood (GloFAS)** | `GET https://flood-api.open-meteo.com/v1/flood` | **Probed Live (OK)** | `200` / `735 ms` | `packages/core/test/fixtures/openmeteo-sample.json` | Musi-adjacent points; 60d past + 7d forecast `river_discharge` (`m³/s`) |
-| **Open-Meteo Archive (ERA5)** | `GET https://archive-api.open-meteo.com/v1/archive` | **Probed Live (OK)** | `200` / `635 ms` | `packages/core/test/fixtures/openmeteo-sample.json` | Oct 13–14, 2020 Hyderabad precipitation sample |
-| **OSRM Public Demo** | `GET https://router.project-osrm.org/route/v1/driving/...` | **Probed Live (OK)** | `200` / `1261 ms` | `packages/core/test/fixtures/maps-sample.json` | Returned 2 alternative routes (`14.1 km`, `16.0 km`) + precision-5 polylines |
-| **Cloudflare Clef Flash** | `POST .../ai/run/@cf/cloudflare/clef-flash` | **Skipped (No Key)** | — | Pending local `.env` | Script ready in `scripts/probe/probe-clef.ts`; contract verified against Cloudflare docs |
-| **Cloudflare Clef (27B)** | `POST .../ai/run/@cf/cloudflare/clef` | **Skipped (No Key)** | — | Pending local `.env` | Script ready in `scripts/probe/probe-clef.ts`; contract verified against Cloudflare docs |
-| **Gemini Decision 1** | `POST .../v1beta/decisions` | **Skipped (No Key)** | — | Pending local `.env` | Script ready in `scripts/probe/probe-gemini.ts`; contract verified against Google AI docs |
-| **Gemini 4 Hydrogen** | `POST .../v1beta/interactions` | **Skipped (No Key)** | — | Pending local `.env` | Script ready in `scripts/probe/probe-gemini.ts`; contract verified against Google AI docs |
-| **Google Routes v2** | `POST https://routes.googleapis.com/directions/v2:computeRoutes` | **Skipped (No Key)** | — | Pending local `.env` | Script ready in `scripts/probe/probe-maps.ts`; contract verified against Google Maps docs |
+| Provider                      | Endpoint                                                         | Status               | HTTP / Latency    | Fixture Saved                                       | Notes                                                                                     |
+| ----------------------------- | ---------------------------------------------------------------- | -------------------- | ----------------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| **Open-Meteo Forecast**       | `GET https://api.open-meteo.com/v1/forecast`                     | **Probed Live (OK)** | `200` / `691 ms`  | `packages/core/test/fixtures/openmeteo-sample.json` | 4 Hyderabad cells (`north`, `centre`, `west`, `east`) in single multi-point call          |
+| **Open-Meteo Flood (GloFAS)** | `GET https://flood-api.open-meteo.com/v1/flood`                  | **Probed Live (OK)** | `200` / `735 ms`  | `packages/core/test/fixtures/openmeteo-sample.json` | Musi-adjacent points; 60d past + 7d forecast `river_discharge` (`m³/s`)                   |
+| **Open-Meteo Archive (ERA5)** | `GET https://archive-api.open-meteo.com/v1/archive`              | **Probed Live (OK)** | `200` / `635 ms`  | `packages/core/test/fixtures/openmeteo-sample.json` | Oct 13–14, 2020 Hyderabad precipitation sample                                            |
+| **OSRM Public Demo**          | `GET https://router.project-osrm.org/route/v1/driving/...`       | **Probed Live (OK)** | `200` / `1261 ms` | `packages/core/test/fixtures/maps-sample.json`      | Returned 2 alternative routes (`14.1 km`, `16.0 km`) + precision-5 polylines              |
+| **Cloudflare Clef Flash**     | `POST .../ai/run/@cf/cloudflare/clef-flash`                      | **Skipped (No Key)** | —                 | Pending local `.env`                                | Script ready in `scripts/probe/probe-clef.ts`; contract verified against Cloudflare docs  |
+| **Cloudflare Clef (27B)**     | `POST .../ai/run/@cf/cloudflare/clef`                            | **Skipped (No Key)** | —                 | Pending local `.env`                                | Script ready in `scripts/probe/probe-clef.ts`; contract verified against Cloudflare docs  |
+| **Gemini Decision 1**         | `POST .../v1beta/decisions`                                      | **Skipped (No Key)** | —                 | Pending local `.env`                                | Script ready in `scripts/probe/probe-gemini.ts`; contract verified against Google AI docs |
+| **Gemini 4 Hydrogen**         | `POST .../v1beta/interactions`                                   | **Skipped (No Key)** | —                 | Pending local `.env`                                | Script ready in `scripts/probe/probe-gemini.ts`; contract verified against Google AI docs |
+| **Google Routes v2**          | `POST https://routes.googleapis.com/directions/v2:computeRoutes` | **Skipped (No Key)** | —                 | Pending local `.env`                                | Script ready in `scripts/probe/probe-maps.ts`; contract verified against Google Maps docs |
 
-**Sanitized fixtures total size:** `17,478 bytes` (`~17.1 KB`, strictly under the `50 KB` limit).  
+**Sanitized fixtures total size:** `15,031 bytes` (`openmeteo-sample.json`: `10,767 bytes`, `maps-sample.json`: `4,264 bytes` — `~14.7 KB`, strictly under the `50 KB` limit).  
 **Secret hygiene:** `node scripts/check-secrets.mjs` scans all fixtures; `sanitizeResponse()` strips authorization headers, API keys, and echoed env values before disk write.
 
 ---
 
 ## 2. Cloudflare Workers AI — Clef (`clef-flash` / `clef`)
 
-*Status: Official docs verified (`developers.cloudflare.com/workers-ai/models/clef-flash/`); live keyed probe pending local `.env` credentials (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`).*
+_Status: Official docs verified (`developers.cloudflare.com/workers-ai/models/clef-flash/`); live keyed probe pending local `.env` credentials (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`)._
 
 ### Request Contract
 
@@ -38,10 +38,12 @@ Content-Type: application/json
 ```
 
 Model IDs:
+
 - Tier 1 (routine): `@cf/cloudflare/clef-flash` (9B, 24,576 ctx; ~3,455 neurons/1M input tokens)
 - Tier 2 (escalation / `highStakes`): `@cf/cloudflare/clef` (27B, 65,536 ctx; ~21,818 neurons/1M input tokens)
 
 Request body:
+
 ```json
 {
   "model": "clef-flash",
@@ -90,7 +92,7 @@ Request body:
 
 ## 3. Google Gemini Decision 1 (`gemini-decision-1`)
 
-*Status: Official docs verified (`POST /v1beta/decisions`); live keyed probe pending `GEMINI_API_KEY`.*
+_Status: Official docs verified (`POST /v1beta/decisions`); live keyed probe pending `GEMINI_API_KEY`._
 
 ### Request Contract
 
@@ -101,6 +103,7 @@ Content-Type: application/json
 ```
 
 Request body:
+
 ```json
 {
   "model": "gemini-decision-1",
@@ -143,8 +146,20 @@ Request body:
     "musi_puranapul__danger": {
       "type": "score",
       "score": "level_3",
-      "probabilities": { "level_0": 0.01, "level_1": 0.04, "level_2": 0.15, "level_3": 0.72, "level_4": 0.08 },
-      "legend": { "level_0": "Normal", "level_1": "Watch", "level_2": "Warning", "level_3": "Severe", "level_4": "Critical" },
+      "probabilities": {
+        "level_0": 0.01,
+        "level_1": 0.04,
+        "level_2": 0.15,
+        "level_3": 0.72,
+        "level_4": 0.08
+      },
+      "legend": {
+        "level_0": "Normal",
+        "level_1": "Watch",
+        "level_2": "Warning",
+        "level_3": "Severe",
+        "level_4": "Critical"
+      },
       "confidence": 0.72
     }
   },
@@ -157,6 +172,7 @@ Request body:
 ```
 
 **Client normalization notes (P16):**
+
 - `noul` values are documented in `[0.01, 0.99]`; client should still clamp to `[0.01, 0.99]` for safety.
 - `score` may return numeric weighted score OR level key (`"level_3"`) + `probabilities` map/array + optional `legend`; normalize both cleanly to a fractional `0..N-1` `level` and `number[]` probability vector.
 - Accept both `usageMetadata` (`promptTokenCount`) and `usage` (`total_input_tokens`) when extracting token counts. Zero output tokens are billed (`candidatesTokenCount === 0`).
@@ -166,7 +182,7 @@ Request body:
 
 ## 4. Google Gemini 4 Hydrogen (`gemini-4-hydrogen`)
 
-*Status: Official docs verified (`POST /v1beta/interactions`); live keyed probe pending `GEMINI_API_KEY`. Used ONLY for text generation (Situation Brief & PO rationale), never for decisions.*
+_Status: Official docs verified (`POST /v1beta/interactions`); live keyed probe pending `GEMINI_API_KEY`. Used ONLY for text generation (Situation Brief & PO rationale), never for decisions._
 
 ### Request Contract
 
@@ -177,6 +193,7 @@ Content-Type: application/json
 ```
 
 Request body:
+
 ```json
 {
   "model": "gemini-4-hydrogen",
@@ -212,7 +229,7 @@ Request body:
 
 ## 5. Open-Meteo (Forecast, Flood, Archive)
 
-*Status: **LIVE PROBED (200 OK)** on all 3 endpoints. Sample stored in `packages/core/test/fixtures/openmeteo-sample.json`.*
+_Status: **LIVE PROBED (200 OK)** on all 3 endpoints. Sample stored in `packages/core/test/fixtures/openmeteo-sample.json`._
 
 ### Observed Response Characteristics
 
@@ -238,7 +255,7 @@ Request body:
 
 ## 6. Routing & Maps (Google Routes v2 / OSRM)
 
-*Status: OSRM **LIVE PROBED (200 OK)**; Google Routes v2 contract verified against docs (pending `MAPS_API_KEY`).*
+_Status: OSRM **LIVE PROBED (200 OK)**; Google Routes v2 contract verified against docs (pending `MAPS_API_KEY`)._
 
 ### Google Routes API v2 (`computeRoutes`)
 
@@ -268,6 +285,7 @@ GET https://router.project-osrm.org/route/v1/driving/{lng1},{lat1};{lng2},{lat2}
 ### `ROUTING_PROVIDER` Decision
 
 Set default routing strategy to **`auto` (prioritized chain)** with strict quota protection:
+
 1. **`data/baked-routes.json`** (zero API calls; checked first for all seeded depot↔camp pairs).
 2. **6-hour `(origin, dest, variant)` in-memory cache**.
 3. **Google Routes API v2 (`computeRoutes`)** when `MAPS_API_KEY` is present and daily `ROUTES_DAILY_CAP` (`40`) is not exceeded.

@@ -1,35 +1,27 @@
 # Multi-Agent Parallel Execution & Git Worktree Guide
 
-This workspace uses **14 compressed Mega-Phases (M1–M14)** across **isolated detached Git worktrees** (`../hackathon-wt/{core,server,web,ops}`) so 4 parallel chats (and their internal subagents) finish in ~60–90 minutes while sharing one lock-protected `main` branch (`origin/main`) with **zero extra branches**.
+Workspace is set up with **6 ultra-fast phases (`F1–F6`)** across detached Git worktrees (`C:\Users\hyder\Desktop\hackathon-wt\{core,server,web,ops}`) on one shared `main` branch.
 
-## 1. Worktree Commands
+## Worktree Commands
 
-| Command             | Effect                                                                                                                                              |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run wt:setup`  | Creates detached worktrees `../hackathon-wt/{core,server,web,ops}` off `main`, copies `.env` if present, and runs `npm ci --prefer-offline` in each |
-| `npm run wt:sync`   | Rebases the current worktree (or all worktrees if run from root) cleanly onto latest `main`                                                         |
-| `npm run wt:status` | Lists every worktree, SHA, and dirty file count                                                                                                     |
-| `npm run wt:clean`  | Removes all linked worktrees and prunes before final submission (M12)                                                                               |
+- `npm run wt:setup` — create detached worktrees + copy `.env` + `npm ci --prefer-offline`
+- `npm run wt:sync` — rebase current worktree onto latest `main`
+- `npm run wt:status` — list worktrees, commits, and dirty files
+- `npm run wt:clean` — remove linked worktrees before final gate (`F5`)
 
-> Linked worktrees run `--detach`, so `git branch -a` always contains **only `main`** and `npm run verify:submission` stays 100% green.
+## Fast Finish Track Map
 
-## 2. Parallel Track Map (M1–M14)
+1. **F1 (Closing Now):** Push existing `CORE` (`schemas/mockServer`) + `SERVER` (`infra/budget/hydrogen/probes`), add `.env` + GCP Secret Manager keys.
+2. **F2 (`CORE` worktree — 2 subagents):** Geo/Data/Rules/World/Inventory/Motion/Cloudburst + MessageBus & all 4 agents.
+3. **F3 (`SERVER` worktree — 2 subagents):** Open-Meteo + Clef + Routing + Decision Engine (`decide()`).
+4. **F4 (`SERVER` worktree after `wt:sync`):** SessionManager + Hono API/SSE + Security headers + `cloudburst.integration.test.ts`.
+5. **F5 (`WEB` worktree after `wt:sync` -> `OPS` root):** Wire `apps/web` to live SSE/API + `wt:clean` + `npm run build && npm run verify:submission`.
+6. **F6 (Cloud Shell):** `bash scripts/deploy.sh` -> smoke test `/demo` & `/live` -> submit Attempt 1.
 
-| Role     | Worktree Folder                              | Owned Paths                                                                                    | Mega-Phases                                                                               |
-| -------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `core`   | `C:\Users\hyder\Desktop\hackathon-wt\core`   | `packages/core/**`, `data/*.json`                                                              | **M1b** → **M2** (4 subagents) → **M3** (4 subagents) → **M4** (4 subagents)              |
-| `server` | `C:\Users\hyder\Desktop\hackathon-wt\server` | `apps/server/**`, `scripts/**`, `docs/API_FACTS.md`, `data/baked-routes.json`                  | **M5** (3 subagents) → **M1c+M6** (4 subagents) → **M7** → **M8** (3 subagents) → **M11** |
-| `web`    | `C:\Users\hyder\Desktop\hackathon-wt\web`    | `apps/web/**`                                                                                  | **M9** (6 subagents vs mock SSE) → **M10** (live backend + a11y)                          |
-| `ops`    | `C:\Users\hyder\Desktop\hackathon-wt\ops`    | Root configs, `Dockerfile`, `.github/**`, `docs/**`, `.agents/**`, `README.md`, `data/eval/**` | **M1** (done) → **M12** (clean+gate+Docker) → **M13** (Cloud Run) → **M14** (submit)      |
+## Push Rule
 
-## 3. Fast Concurrent Sync & Push (`scripts/agent-push.mjs`)
+Inside any worktree, finish each phase with:
 
-1. Pull latest peer commits into your worktree before starting dependent phases:
-   ```bash
-   npm run wt:sync
-   ```
-2. Inside any worktree, finish each Mega-Phase by running:
-   ```bash
-   npm run agent:push -- --agent <core|server|web|ops> --msg "feat(<role>): M<n> <summary>" --scoped
-   ```
-   `scripts/agent-push.mjs` acquires `<gitCommonDir>/aegis-git.lock`, verifies secrets + checks in that isolated worktree, commits strictly owned paths, rebases onto `main`, fast-forwards the main worktree, and pushes straight to `origin/main`.
+```bash
+npm run agent:push -- --agent <core|server|web|ops> --msg "feat(<role>): F<n> <summary>" --scoped
+```
