@@ -1,0 +1,391 @@
+{
+  "probedAt": "2026-12-10T07:15:09.865Z",
+  "cells": [
+    {
+      "id": "north",
+      "lat": 17.48,
+      "lng": 78.46
+    },
+    {
+      "id": "centre",
+      "lat": 17.385,
+      "lng": 78.4867
+    },
+    {
+      "id": "west",
+      "lat": 17.42,
+      "lng": 78.35
+    },
+    {
+      "id": "east",
+      "lat": 17.4,
+      "lng": 78.56
+    }
+  ],
+  "floodPoints": [
+    {
+      "id": "musi-puranapul",
+      "lat": 17.369,
+      "lng": 78.47
+    },
+    {
+      "id": "musi-chaderghat",
+      "lat": 17.3805,
+      "lng": 78.4985
+    }
+  ],
+  "forecast": [
+    {
+      "latitude": 17.469244,
+      "longitude": 78.445946,
+      "generationtime_ms": 0.09679794311523438,
+      "utc_offset_seconds": 19800,
+      "timezone": "Asia/Kolkata",
+      "timezone_abbreviation": "GMT+5:30",
+      "elevation": 546,
+      "current_units": {
+        "time": "iso8601",
+        "interval": "seconds",
+        "precipitation": "mm",
+        "wind_speed_10m": "km/h",
+        "wind_gusts_10m": "km/h"
+      },
+      "current": {
+        "time": "2026-12-10T12:45",
+        "interval": 900,
+        "precipitation": 0,
+        "wind_speed_10m": 7.2,
+        "wind_gusts_10m": 25.2
+      },
+      "hourly_units": {
+        "time": "iso8601",
+        "precipitation": "mm",
+        "precipitation_probability": "%",
+        "wind_speed_10m": "km/h"
+      },
+      "hourly": {
+        "time": [
+          "2026-12-09T00:00",
+          "2026-12-09T01:00",
+          "2026-12-09T02:00",
+          "2026-12-09T03:00",
+          "2026-12-09T04:00",
+          "2026-12-09T05:00",
+          "2026-12-09T06:00",
+          "2026-12-09T07:00",
+          "2026-12-09T08:00",
+          "2026-12-09T09:00",
+          "2026-12-09T10:00",
+          "2026-12-09T11:00",
+          "2026-12-09T12:00",
+          "2026-12-09T13:00",
+          "2026-12-09T14:00",
+          "2026-12-09T15:00"
+        ],
+        "time_total_count": 72,
+        "precipitation": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_total_count": 72,
+        "precipitation_probability": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_probability_total_count": 72,
+        "wind_speed_10m": [
+          6, 5.5, 3.4, 3, 3.1, 3.4, 3.8, 5.2, 5.5, 6.3, 6.2, 7, 7.2, 7.9, 8.3, 8.1
+        ],
+        "wind_speed_10m_total_count": 72
+      }
+    },
+    {
+      "latitude": 17.398945,
+      "longitude": 78.457085,
+      "generationtime_ms": 0.08678436279296875,
+      "utc_offset_seconds": 19800,
+      "timezone": "Asia/Kolkata",
+      "timezone_abbreviation": "GMT+5:30",
+      "elevation": 505,
+      "location_id": 1,
+      "current_units": {
+        "time": "iso8601",
+        "interval": "seconds",
+        "precipitation": "mm",
+        "wind_speed_10m": "km/h",
+        "wind_gusts_10m": "km/h"
+      },
+      "current": {
+        "time": "2026-12-10T12:45",
+        "interval": 900,
+        "precipitation": 0,
+        "wind_speed_10m": 7,
+        "wind_gusts_10m": 23.4
+      },
+      "hourly_units": {
+        "time": "iso8601",
+        "precipitation": "mm",
+        "precipitation_probability": "%",
+        "wind_speed_10m": "km/h"
+      },
+      "hourly": {
+        "time": [
+          "2026-12-09T00:00",
+          "2026-12-09T01:00",
+          "2026-12-09T02:00",
+          "2026-12-09T03:00",
+          "2026-12-09T04:00",
+          "2026-12-09T05:00",
+          "2026-12-09T06:00",
+          "2026-12-09T07:00",
+          "2026-12-09T08:00",
+          "2026-12-09T09:00",
+          "2026-12-09T10:00",
+          "2026-12-09T11:00",
+          "2026-12-09T12:00",
+          "2026-12-09T13:00",
+          "2026-12-09T14:00",
+          "2026-12-09T15:00"
+        ],
+        "time_total_count": 72,
+        "precipitation": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_total_count": 72,
+        "precipitation_probability": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_probability_total_count": 72,
+        "wind_speed_10m": [
+          5.9, 5.5, 4.1, 3.3, 3, 2.4, 4.2, 3.8, 4.1, 5.3, 5.6, 6.6, 7, 7.9, 8.3, 8
+        ],
+        "wind_speed_10m_total_count": 72
+      }
+    },
+    {
+      "latitude": 17.398945,
+      "longitude": 78.37029,
+      "generationtime_ms": 0.11336803436279297,
+      "utc_offset_seconds": 19800,
+      "timezone": "Asia/Kolkata",
+      "timezone_abbreviation": "GMT+5:30",
+      "elevation": 574,
+      "location_id": 2,
+      "current_units": {
+        "time": "iso8601",
+        "interval": "seconds",
+        "precipitation": "mm",
+        "wind_speed_10m": "km/h",
+        "wind_gusts_10m": "km/h"
+      },
+      "current": {
+        "time": "2026-12-10T12:45",
+        "interval": 900,
+        "precipitation": 0,
+        "wind_speed_10m": 6.5,
+        "wind_gusts_10m": 22.7
+      },
+      "hourly_units": {
+        "time": "iso8601",
+        "precipitation": "mm",
+        "precipitation_probability": "%",
+        "wind_speed_10m": "km/h"
+      },
+      "hourly": {
+        "time": [
+          "2026-12-09T00:00",
+          "2026-12-09T01:00",
+          "2026-12-09T02:00",
+          "2026-12-09T03:00",
+          "2026-12-09T04:00",
+          "2026-12-09T05:00",
+          "2026-12-09T06:00",
+          "2026-12-09T07:00",
+          "2026-12-09T08:00",
+          "2026-12-09T09:00",
+          "2026-12-09T10:00",
+          "2026-12-09T11:00",
+          "2026-12-09T12:00",
+          "2026-12-09T13:00",
+          "2026-12-09T14:00",
+          "2026-12-09T15:00"
+        ],
+        "time_total_count": 72,
+        "precipitation": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_total_count": 72,
+        "precipitation_probability": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_probability_total_count": 72,
+        "wind_speed_10m": [
+          5, 4.5, 3.1, 1.5, 1.1, 1.9, 2.2, 4.6, 5.1, 6.7, 6.3, 6.8, 6.7, 7.5, 8.2, 8.7
+        ],
+        "wind_speed_10m_total_count": 72
+      }
+    },
+    {
+      "latitude": 17.398945,
+      "longitude": 78.54388,
+      "generationtime_ms": 0.12028217315673828,
+      "utc_offset_seconds": 19800,
+      "timezone": "Asia/Kolkata",
+      "timezone_abbreviation": "GMT+5:30",
+      "elevation": 487,
+      "location_id": 3,
+      "current_units": {
+        "time": "iso8601",
+        "interval": "seconds",
+        "precipitation": "mm",
+        "wind_speed_10m": "km/h",
+        "wind_gusts_10m": "km/h"
+      },
+      "current": {
+        "time": "2026-12-10T12:45",
+        "interval": 900,
+        "precipitation": 0,
+        "wind_speed_10m": 7.8,
+        "wind_gusts_10m": 26.3
+      },
+      "hourly_units": {
+        "time": "iso8601",
+        "precipitation": "mm",
+        "precipitation_probability": "%",
+        "wind_speed_10m": "km/h"
+      },
+      "hourly": {
+        "time": [
+          "2026-12-09T00:00",
+          "2026-12-09T01:00",
+          "2026-12-09T02:00",
+          "2026-12-09T03:00",
+          "2026-12-09T04:00",
+          "2026-12-09T05:00",
+          "2026-12-09T06:00",
+          "2026-12-09T07:00",
+          "2026-12-09T08:00",
+          "2026-12-09T09:00",
+          "2026-12-09T10:00",
+          "2026-12-09T11:00",
+          "2026-12-09T12:00",
+          "2026-12-09T13:00",
+          "2026-12-09T14:00",
+          "2026-12-09T15:00"
+        ],
+        "time_total_count": 72,
+        "precipitation": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_total_count": 72,
+        "precipitation_probability": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        "precipitation_probability_total_count": 72,
+        "wind_speed_10m": [
+          3.3, 3.1, 1.1, 0.6, 0.7, 0.7, 1.1, 3, 3.2, 5.5, 6.3, 7.2, 7.8, 8.1, 8.4, 7.7
+        ],
+        "wind_speed_10m_total_count": 72
+      }
+    }
+  ],
+  "flood": [
+    {
+      "latitude": 17.375,
+      "longitude": 78.475006,
+      "generationtime_ms": 0.07200241088867188,
+      "utc_offset_seconds": 0,
+      "timezone": "GMT",
+      "timezone_abbreviation": "GMT",
+      "elevation": 500,
+      "daily_units": {
+        "time": "iso8601",
+        "river_discharge": "m³/s"
+      },
+      "daily": {
+        "time": [
+          "2026-10-11",
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-14",
+          "2026-10-15",
+          "2026-10-16",
+          "2026-10-17",
+          "2026-10-18",
+          "2026-10-19",
+          "2026-10-20",
+          "2026-10-21",
+          "2026-10-22",
+          "2026-10-23",
+          "2026-10-24",
+          "2026-10-25",
+          "2026-10-26"
+        ],
+        "time_total_count": 67,
+        "river_discharge": [
+          6.24, 6.19, 6.16, 6.13, 6.1, 6.11, 6.21, 6.6, 9.91, 8.29, 7.28, 6.23, 6.31, 6.43, 6.55,
+          7.26
+        ],
+        "river_discharge_total_count": 67
+      }
+    },
+    {
+      "latitude": 17.375,
+      "longitude": 78.475006,
+      "generationtime_ms": 0.019431114196777344,
+      "utc_offset_seconds": 0,
+      "timezone": "GMT",
+      "timezone_abbreviation": "GMT",
+      "elevation": 489,
+      "location_id": 1,
+      "daily_units": {
+        "time": "iso8601",
+        "river_discharge": "m³/s"
+      },
+      "daily": {
+        "time": [
+          "2026-10-11",
+          "2026-10-12",
+          "2026-10-13",
+          "2026-10-14",
+          "2026-10-15",
+          "2026-10-16",
+          "2026-10-17",
+          "2026-10-18",
+          "2026-10-19",
+          "2026-10-20",
+          "2026-10-21",
+          "2026-10-22",
+          "2026-10-23",
+          "2026-10-24",
+          "2026-10-25",
+          "2026-10-26"
+        ],
+        "time_total_count": 67,
+        "river_discharge": [
+          6.24, 6.19, 6.16, 6.13, 6.1, 6.11, 6.21, 6.6, 9.91, 8.29, 7.28, 6.23, 6.31, 6.43, 6.55,
+          7.26
+        ],
+        "river_discharge_total_count": 67
+      }
+    }
+  ],
+  "archive": {
+    "latitude": 17.398945,
+    "longitude": 78.457085,
+    "generationtime_ms": 0.039458274841308594,
+    "utc_offset_seconds": 19800,
+    "timezone": "Asia/Kolkata",
+    "timezone_abbreviation": "GMT+5:30",
+    "elevation": 505,
+    "hourly_units": {
+      "time": "iso8601",
+      "precipitation": "mm"
+    },
+    "hourly": {
+      "time": [
+        "2020-10-13T00:00",
+        "2020-10-13T01:00",
+        "2020-10-13T02:00",
+        "2020-10-13T03:00",
+        "2020-10-13T04:00",
+        "2020-10-13T05:00",
+        "2020-10-13T06:00",
+        "2020-10-13T07:00",
+        "2020-10-13T08:00",
+        "2020-10-13T09:00",
+        "2020-10-13T10:00",
+        "2020-10-13T11:00",
+        "2020-10-13T12:00",
+        "2020-10-13T13:00",
+        "2020-10-13T14:00",
+        "2020-10-13T15:00"
+      ],
+      "time_total_count": 48,
+      "precipitation": [1.4, 1.4, 1.5, 2.7, 0.9, 0.6, 2.8, 2.8, 2, 1.2, 2, 4.7, 3, 3, 2.6, 3.8],
+      "precipitation_total_count": 48
+    }
+  }
+}

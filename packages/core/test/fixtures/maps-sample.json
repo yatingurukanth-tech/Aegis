@@ -1,0 +1,66 @@
+{
+  "probedAt": "2026-12-10T07:11:20.152Z",
+  "origin": {
+    "id": "dep-central-bolarum",
+    "lat": 17.47,
+    "lng": 78.51
+  },
+  "destination": {
+    "id": "camp-mehdipatnam",
+    "lat": 17.395,
+    "lng": 78.43
+  },
+  "responses": {
+    "osrm": {
+      "code": "Ok",
+      "routes": [
+        {
+          "legs": [
+            {
+              "steps": [],
+              "weight": 1123.5,
+              "summary": "",
+              "duration": 1123.5,
+              "distance": 14099.2
+            }
+          ],
+          "weight_name": "routability",
+          "geometry": "ybsiBa~d~MXt@OHIHi@v@VNhBbB~D`EfExDJJhEfElAlA`B|A^`@tAxBjD~E^b@zEdFRNbCbBbBvAh@XZD\\BX?d@CdAIZCdACZDrAPd@J~@V`@N~@ZNBt@NN@\\Db@J^HD@XJd@PbAp@r@d@n@d@p@d@NJb@RdA\\FBj@LXF\\D|@J`@FRHPHPHPLPNd@jAPl@VbAHTLLVJLFJBh@DzH`@f@DNAd@ArBQl@A`@@|@Bn@BN?|AAZ@V?j@BL?RA|AH|BNL@dDPt@HZDVDlBXdBRzE`@v@HL@N@b@@`@BfBH`ADt@DH?f@BD?~CNl@FPBb@DLBlD`@rC\\XJTPHFt@t@\\\\VVVRVFdAPj@Ht@N`@HlDn@bBf@d@HTBRAJ?dAAh@C^@`@Dt@Nl@J|@RjEt@dARx@LTHVNTNn@f@p@l@l@n@h@|@~CvFVh@x@nDf@nCD`ADp@d@VD@`@Rr@\\p@Zt@Z`Ab@LDnBbAt@Zp@Pz@NPBTFbAL|ATfCZxAXh@Rv@b@tGdERPb@\\TPx@j@|ChCxFfEdFxD|DzCxEpDnA`Af@^f@Vt@^nAl@hAj@hAn@nAn@?@hC`BtBnArCdB~A~@|Ax@dAl@`@Vp@Vt@D?AHMHEFCHAH?HBHFDH@J?LGLFHLTJPR^LZJf@F^J|@XpD@RDVZ~D?HLvB@P?BDxC?@CnB?n@Mf@EPGvA?LA`@@XFZPZVXhA`A`@`@B@DD@H@FCFCDGDO~@En@@p@T~@fAtBn@bADDp@v@zApAf@^VPt@f@THJFXUf@c@ZAJ?X@LFJNl@t@LVJNJRDDj@|@HLt@jAR`@HPRx@Lb@VlAFZ@R?RARq@lDC\\En@Bp@@RVnCBV?LBj@DlAB|@Eb@CLEJOd@k@bB_@|@a@|@ABk@lAuArCWv@Gf@?h@Fj@Ph@Xj@|CvEd@h@XX\\Vh@XlNvGzAv@^Nd@P\\JTHJDLLP^Bl@El@KtAGt@]nEATCj@?^Fh@VjANj@DPDPDZFb@?BBl@?VB`@ATDjAFfAFt@`@dAN`@Zj@f@f@r@\\|@TLD`BXVDJBn@RHB\\JLJLLX\\d@v@j@~ADHHTb@rAh@zAPb@Rj@N`@FXHXBZ?Z@V?`@C~@E~ACv@Ez@Ct@Gp@GjAANAb@IlAAf@KhDCp@Cr@EpAAZEv@APCr@Eb@I^Id@i@jAOh@ADKb@Kr@G|B?l@C`A?HCh@|AHhBLMvA",
+          "weight": 1123.5,
+          "duration": 1123.5,
+          "distance": 14099.2
+        },
+        {
+          "legs": [
+            {
+              "steps": [],
+              "weight": 1242.4,
+              "summary": "",
+              "duration": 1242.4,
+              "distance": 15987.6
+            }
+          ],
+          "weight_name": "routability",
+          "geometry": "ybsiBa~d~MXt@OHIHi@v@VNhBbB~D`EfExDJJhEfElAlA`B|A^`@tAxBjD~E^b@zEdFRNbCbBbBvAh@XZD\\BX?d@CdAIZCdACZDrAPd@J~@V`@N~@ZNBt@NN@\\Db@J^HD@XJd@PbAp@r@d@n@d@p@d@NJb@RdA\\FBj@LXF\\D|@J`@FRHPHPHPLPNd@jAPl@VbAHTLLVJLFJBh@DzH`@f@DNAd@ArBQl@A`@@|@Bn@BN?|AAZ@V?j@BL?RA|AH|BNL@dDPt@HZDVDlBXdBRzE`@v@HL@N@b@@AR?\\ALAfBARCtCAb@Ad@ErJI~AAx@A\\Cr@@B?B?\\AZ?P?LBZ@\\?B?ZEtBAnC?@?F@|B?Z?T?dB?XA\\?NAn@AlA?\\CxAIhJAZGj@@`BEhI?d@A\\?D?r@C`EAJ?^?L?D?zA?f@CnB?jACjA?NC`AKvD?RCd@Cj@E^e@hEEZe@lEIf@Ev@?n@?dBEpDCtAK~ASzCI|@m@hGEb@AROnAGz@CRQ~AMrAMrBCpAAJFhAv@jFBHPv@T`ALh@L`@f@zA`@bATf@NTj@~@\\h@hAfBdBnCtAvBTZTVTNZJvMlBt@LzCx@|@Vn@RDBpF~BPFJDLDHDh@NFB`Cz@LFHBLBNBZBZ@~@KhFqAr@S|AQ~AKlAAfAF|HtA`@HZLTNVTRVPb@Jb@Nr@p@vDHd@N\\RZXXTR`@PzCfAVJPLTRPVJXF\\B^Bp@Df@Hb@Tt@b@nATv@Rz@Lx@Lz@DTHTN\\NVXZTRXN^Nd@NjA^PDPDRBP@NAPANEPGNKNONOVW@CZ[HMv@kAJOHMPSNIREJAT?VDPFTJd@d@XRTN^Px@VRJ`A^h@RZLRJ@@FFPNTPLJPJ@@PBB?PBPDT@R?^CRG\\QZQXOZOPKBGBAJOR]LOLMTSXMREXCJ?`A?D@d@BF?F@T@b@FJ@f@Bz@?VARCVIf@YDEZ[NO`AwARYLQHMNQBCPU\\_@d@YXGLAT?d@Fj@PFBLFFBp@b@l@\\l@\\h@ZFBXH|AXD@NDt@D^Cp@EzASn@Qn@[lBy@b@W|As@^Of@UFCJEHEBARIf@QPEt@Sb@Kd@O\\ITETCfBShCSJA`@AzA?|@EVK`@Sx@y@X_@f@i@VYh@i@NQZe@LPPXBDLT^`@\\\\nAp@bClALFzIlE|@`@XZd@P\\JTHJDLLP^Bl@El@KtAGt@]nEATCj@?^Fh@VjANj@DPDPDZFb@?BBl@?VB`@ATDjAFfAFt@`@dAN`@Zj@f@f@r@\\|@TLD`BXVDJBn@RHB\\JLJLLX\\d@v@j@~ADHHTb@rAh@zAPb@Rj@N`@FXHXBZ?Z@V?`@C~@E~ACv@Ez@Ct@Gp@GjAANAb@IlAAf@KhDCp@Cr@EpAAZEv@APCr@Eb@I^Id@i@jAOh@ADKb@Kr@G|B?l@C`A?HCh@|AHhBLMvA",
+          "weight": 1242.4,
+          "duration": 1242.4,
+          "distance": 15987.6
+        }
+      ],
+      "waypoints": [
+        {
+          "hint": "s7t-hba7foUuAAAAAAAAAAAAAAAAAAAALfX9QQAAAAAAAAAAAAAAAC4AAAAAAAAAAAAAAAAAAACVKgEAZ_etBF-SCgGw960EMJIKAQAADwQAAAAA",
+          "location": [78.509927, 17.470047],
+          "name": "",
+          "distance": 9.33682374
+        },
+        {
+          "hint": "a2bbhsRU3IZEAAAACAAAAAAAAAAAAAAAxsk-Qtt3qEAAAAAAAAAAAEQAAAAIAAAAAAAAAAAAAACVKgEAG7-sBLFsCQEwv6wEOG0JAQAAbxEAAAAA",
+          "location": [78.429979, 17.394865],
+          "name": "",
+          "distance": 15.1066589
+        }
+      ]
+    }
+  }
+}

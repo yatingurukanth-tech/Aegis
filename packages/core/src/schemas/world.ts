@@ -1,0 +1,50 @@
+import { z } from 'zod';
+import { DecisionRecordSchema, OverrideItemSchema, SituationBriefSchema } from './decision.js';
+import {
+  AppModeSchema,
+  CampSchema,
+  DepotSchema,
+  HazardSchema,
+  PurchaseOrderSchema,
+  ReliefRequestSchema,
+  RiverObsSchema,
+  RoutePlanSchema,
+  SimSpeedSchema,
+  StormPhaseSchema,
+  VehicleSchema,
+  WeatherCellObsSchema,
+  WeatherCellSchema,
+  ZoneSchema,
+  ZoneStateSchema,
+} from './domain.js';
+import { AgentCardStateSchema, KpiMetricsSchema } from './events.js';
+
+export const WorldSnapshotSchema = z.object({
+  sessionId: z.string().min(1),
+  mode: AppModeSchema,
+  scenarioId: z.string().min(1).optional(),
+  seed: z.number().int(),
+  simTimeS: z.number().finite().nonnegative(),
+  speed: SimSpeedSchema,
+  paused: z.boolean(),
+  stormPhase: StormPhaseSchema,
+  rainOverrideMmH: z.number().finite().nonnegative().nullable(),
+  zones: z.array(ZoneSchema),
+  zoneStates: z.record(z.string().min(1), ZoneStateSchema),
+  hazards: z.array(HazardSchema),
+  depots: z.array(DepotSchema),
+  camps: z.array(CampSchema),
+  fleet: z.array(VehicleSchema),
+  routes: z.array(RoutePlanSchema),
+  requests: z.array(ReliefRequestSchema),
+  orders: z.array(PurchaseOrderSchema),
+  overrides: z.array(OverrideItemSchema),
+  decisions: z.record(z.string().min(1), DecisionRecordSchema),
+  weatherCells: z.array(WeatherCellSchema),
+  weatherObs: z.record(z.string().min(1), WeatherCellObsSchema),
+  riverObs: RiverObsSchema.nullable(),
+  agents: z.array(AgentCardStateSchema).optional(),
+  brief: SituationBriefSchema.nullable().optional(),
+  kpis: KpiMetricsSchema,
+});
+export type WorldSnapshot = z.infer<typeof WorldSnapshotSchema>;
