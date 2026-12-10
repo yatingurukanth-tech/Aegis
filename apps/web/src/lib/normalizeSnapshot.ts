@@ -1,8 +1,47 @@
 import type {
   BudgetSnapshot,
+  LatLng,
+  RoutePlan,
   WeatherCellObs,
   WorldSnapshot,
 } from '../types/contracts.js';
+
+function decodePolyline(encoded: string): LatLng[] {
+  const points: LatLng[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte = 0;
+    do {
+      byte = encoded.charCodeAt(index) - 63;
+      index += 1;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+    const dLat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lat += dLat;
+
+    shift = 0;
+    result = 0;
+    do {
+      if (index >= encoded.length) break;
+      byte = encoded.charCodeAt(index) - 63;
+      index += 1;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20 && index < encoded.length);
+    const dLng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+    lng += dLng;
+
+    points.push({ lat: lat / 1e5, lng: lng / 1e5 });
+  }
+
+  return points;
+}
 
 /**
  * Normalizes a WorldSnapshot from either @aegis/core's P4 schema (simTimeS, paused, fleet, weatherObs)
@@ -69,6 +108,22 @@ export function normalizeWorldSnapshot(
     weatherCells = rec['weatherCells'] as WeatherCellObs[];
   }
 
+  const rawRoutes = Array.isArray(rec['routes'])
+    ? (rec['routes'] as Array<Record<string, unknown>>)
+    : [];
+  const routes: RoutePlan[] = rawRoutes.map((route) => {
+    const rawPoly = route['polyline'];
+    const polyline: LatLng[] = Array.isArray(rawPoly)
+      ? (rawPoly as LatLng[])
+      : typeof rawPoly === 'string' && rawPoly.length > 0
+        ? decodePolyline(rawPoly)
+        : [];
+    return {
+      ...(route as unknown as RoutePlan),
+      polyline,
+    };
+  });
+
   const budget =
     rec['budget'] && typeof rec['budget'] === 'object'
       ? (rec['budget'] as BudgetSnapshot)
@@ -80,6 +135,7 @@ export function normalizeWorldSnapshot(
     simTime,
     running,
     vehicles,
+    routes,
     weatherCells,
     brief: (rec['brief'] as WorldSnapshot['brief'] | undefined) ?? null,
     budget,
