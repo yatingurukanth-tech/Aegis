@@ -1,0 +1,41 @@
+{
+  "name": "aegis-swarm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AEGIS SWARM — Autonomous Emergency Response & Supply Chain Logistics Swarm",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --names \"SERVER,WEB\" \"npm run dev -w @aegis/server\" \"npm run dev -w @aegis/web\"",
+    "build": "npm run build -w @aegis/core && npm run build -w @aegis/server && npm run build -w @aegis/web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck -w @aegis/core && npm run typecheck -w @aegis/server && npm run typecheck -w @aegis/web",
+    "check:size": "node scripts/check-size.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "verify:submission": "node scripts/verify-submission.mjs",
+    "agent:push": "node scripts/agent-push.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@types/node": "^22.14.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "prettier": "^3.5.3",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.28.0",
+    "vitest": "^3.1.1"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@aegis/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --config ../../vitest.config.ts apps/server/test"
+  },
+  "dependencies": {
+    "@aegis/core": "*",
+    "@hono/node-server": "^1.14.0",
+    "hono": "^4.7.6",
+    "zod": "^3.24.2"
+  }
+}
