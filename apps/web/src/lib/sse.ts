@@ -90,9 +90,7 @@ export class SseClient {
       this.opts.onStateChange?.('connected');
 
       await this.readStream(response.body);
-      if (!this.closed) {
-        this.scheduleReconnect();
-      }
+      this.scheduleReconnect();
     } catch (err) {
       if (this.closed) return;
       if (err instanceof DOMException && err.name === 'AbortError') return;
