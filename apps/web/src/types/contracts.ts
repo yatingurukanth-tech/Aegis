@@ -257,8 +257,9 @@ export interface WorldSnapshot {
 export interface SseTickPayload {
   seq: number;
   simTime: number;
-  running: boolean;
-  speed: 1 | 2 | 4;
+  running?: boolean;
+  paused?: boolean;
+  speed?: 1 | 2 | 4;
   vehicles: Array<{
     id: string;
     lat: number;

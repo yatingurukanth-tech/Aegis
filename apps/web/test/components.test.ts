@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { App } from '../src/App.js';
 import { createMockEvents, createMockSnapshot } from '../src/lib/mockSse.js';
+import { normalizeWorldSnapshot } from '../src/lib/normalizeSnapshot.js';
 import { useSwarmStore } from '../src/store/useSwarmStore.js';
 
 describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
@@ -86,5 +87,43 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
     useSwarmStore.setState({ mode: 'live', snapshot: liveSnap, lastError: null });
     await useSwarmStore.getState().sendCommand({ type: 'pause' });
     expect(useSwarmStore.getState().lastError).toContain('disabled in Live mode');
+  });
+
+  it('normalizes @aegis/core P4 WorldSnapshot fields (simTimeS, paused, fleet, weatherObs)', () => {
+    const base = createMockSnapshot('demo', 'cloudburst');
+    const coreShaped = {
+      sessionId: 'core-s1',
+      mode: 'demo' as const,
+      scenarioId: 'cloudburst',
+      seed: 42,
+      simTimeS: 900,
+      speed: 2 as const,
+      paused: true,
+      stormPhase: 'building' as const,
+      rainOverrideMmH: null,
+      zones: base.zones,
+      zoneStates: base.zoneStates,
+      hazards: base.hazards,
+      depots: base.depots,
+      camps: base.camps,
+      fleet: base.vehicles,
+      routes: base.routes,
+      requests: base.requests,
+      orders: base.orders,
+      overrides: base.overrides,
+      decisions: base.decisions,
+      weatherCells: [{ id: 'centre', name: 'Centre', loc: { lat: 17.385, lng: 78.4867 } }],
+      weatherObs: {
+        centre: { rainMmH: 25, windKph: 30, hourlyRainMm: [5, 15, 25], stale: true },
+      },
+      riverObs: base.riverObs,
+    };
+
+    const normalized = normalizeWorldSnapshot(coreShaped, base.budget);
+    expect(normalized.simTime).toBe(900);
+    expect(normalized.running).toBe(false);
+    expect(normalized.vehicles.length).toBe(base.vehicles.length);
+    expect(normalized.weatherCells[0]?.rainMmH).toBe(25);
+    expect(normalized.weatherCells[0]?.stale).toBe(true);
   });
 });

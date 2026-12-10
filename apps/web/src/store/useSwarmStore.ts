@@ -5,6 +5,7 @@ import {
   createMockSnapshot,
   createMockTick,
 } from '../lib/mockSse.js';
+import { normalizeWorldSnapshot } from '../lib/normalizeSnapshot.js';
 import { SseClient } from '../lib/sse.js';
 import type {
   AgentEvent,
@@ -120,7 +121,8 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
     set({ inspectedDecisionId });
   },
 
-  applySnapshot: (snapshot) => {
+  applySnapshot: (rawSnapshot) => {
+    const snapshot = normalizeWorldSnapshot(rawSnapshot, get().budget);
     set({
       snapshot,
       budget: snapshot.budget,
@@ -167,8 +169,11 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
         snapshot: {
           ...state.snapshot,
           simTime: tick.simTime,
-          running: tick.running,
-          speed: tick.speed,
+          running:
+            tick.paused !== undefined
+              ? !tick.paused
+              : (tick.running ?? state.snapshot.running),
+          speed: tick.speed ?? state.snapshot.speed,
           zoneStates: nextZones,
           vehicles: nextVehicles,
         },
@@ -229,6 +234,16 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
         get().applySnapshot(data.snapshot);
       }
       set({ sessionId, usingMock: false });
+
+      try {
+        const budgetRes = await fetch('/api/budget');
+        if (budgetRes.ok) {
+          const b = (await budgetRes.json()) as BudgetSnapshot;
+          get().applyBudget(b);
+        }
+      } catch {
+        // Budget will arrive via SSE budget event
+      }
 
       const sse = new SseClient({
         url: `/api/sessions/${encodeURIComponent(sessionId)}/stream`,
