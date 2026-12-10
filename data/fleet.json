@@ -1,0 +1,106 @@
+[
+  {
+    "id": "veh-tanker-1",
+    "type": "tanker",
+    "capacity": {
+      "water_l": 10000
+    },
+    "homeDepotId": "dep-central-bolarum",
+    "loc": {
+      "lat": 17.47,
+      "lng": 78.51
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  },
+  {
+    "id": "veh-tanker-2",
+    "type": "tanker",
+    "capacity": {
+      "water_l": 10000
+    },
+    "homeDepotId": "dep-south-shamshabad",
+    "loc": {
+      "lat": 17.26,
+      "lng": 78.4
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  },
+  {
+    "id": "veh-truck-1",
+    "type": "truck",
+    "capacity": {
+      "food_kits": 400,
+      "med_kits": 150
+    },
+    "homeDepotId": "dep-north-medchal",
+    "loc": {
+      "lat": 17.63,
+      "lng": 78.48
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  },
+  {
+    "id": "veh-truck-2",
+    "type": "truck",
+    "capacity": {
+      "food_kits": 400,
+      "med_kits": 150
+    },
+    "homeDepotId": "dep-east-ghatkesar",
+    "loc": {
+      "lat": 17.44,
+      "lng": 78.68
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  },
+  {
+    "id": "veh-medvan-1",
+    "type": "medvan",
+    "capacity": {
+      "med_kits": 300
+    },
+    "homeDepotId": "dep-west-patancheru",
+    "loc": {
+      "lat": 17.53,
+      "lng": 78.265
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  },
+  {
+    "id": "veh-gen-1",
+    "type": "generator",
+    "capacity": {
+      "generators": 4
+    },
+    "homeDepotId": "dep-central-bolarum",
+    "loc": {
+      "lat": 17.47,
+      "lng": 78.51
+    },
+    "state": "idle",
+    "progressM": 0,
+    "cargo": {},
+    "speedKph": 30,
+    "illustrative": true
+  }
+]

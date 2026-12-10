@@ -1,0 +1,246 @@
+{
+  "generatedAt": "2026-12-10T07:35:50.555Z",
+  "illustrative": true,
+  "routes": [
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-lbnagar",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~Mn{Kg{Cn{Kg{C",
+      "distanceM": 19509,
+      "durationS": 2341
+    },
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-mehdipatnam",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~MjiF~xFjiF~xF",
+      "distanceM": 14873,
+      "durationS": 1785
+    },
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-kukatpally",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~McmAvvIcmAvvI",
+      "distanceM": 14991,
+      "durationS": 1799
+    },
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-uppal",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~MvyE{jDvyE{jD",
+      "distanceM": 12160,
+      "durationS": 1459
+    },
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-malakpet",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~MzgH?zgH?",
+      "distanceM": 13204,
+      "durationS": 1585
+    },
+    {
+      "fromId": "dep-central-bolarum",
+      "toId": "camp-gachibowli",
+      "variant": "baseline",
+      "polyline": "obsiBo~d~MnvAvsMnvAvsM",
+      "distanceM": 20266,
+      "durationS": 2432
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-lbnagar",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~Mno[_yFno[_yF",
+      "distanceM": 41949,
+      "durationS": 5034
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-mehdipatnam",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~Mj}Uf{Cj}Uf{C",
+      "distanceM": 33329,
+      "durationS": 4000
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-kukatpally",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~MzdL~xFzdL~xF",
+      "distanceM": 21552,
+      "durationS": 2586
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-uppal",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~MvmUshGvmUshG",
+      "distanceM": 33896,
+      "durationS": 4068
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-malakpet",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~Mz{Ww|Az{Ww|A",
+      "distanceM": 35666,
+      "durationS": 4280
+    },
+    {
+      "fromId": "dep-north-medchal",
+      "toId": "camp-gachibowli",
+      "variant": "baseline",
+      "polyline": "ojrjB_c_~MnjQ~uJnjQ~uJ",
+      "distanceM": 30590,
+      "durationS": 3671
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-lbnagar",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|M~vQ{x[~vQ{x[",
+      "distanceM": 47355,
+      "durationS": 5683
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-mehdipatnam",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|MzdLsbOzdLsbO",
+      "distanceM": 28822,
+      "durationS": 3459
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-kukatpally",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|MjlB{dLjlB{dL",
+      "distanceM": 18544,
+      "durationS": 2225
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-uppal",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|MfuKoh\\fuKoh\\",
+      "distanceM": 43688,
+      "durationS": 5243
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-malakpet",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|MjcNs|VjcNs|V",
+      "distanceM": 38980,
+      "durationS": 4678
+    },
+    {
+      "fromId": "dep-west-patancheru",
+      "toId": "camp-gachibowli",
+      "variant": "baseline",
+      "polyline": "oy~iBgcu|M~qG{gH~qG{gH",
+      "distanceM": 17556,
+      "durationS": 2107
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-lbnagar",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}MwrF_sNwrF_sN",
+      "distanceM": 23841,
+      "durationS": 2861
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-mehdipatnam",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}M{dLw|A{dLw|A",
+      "distanceM": 19182,
+      "durationS": 2302
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-kukatpally",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}Mk}U?k}U?",
+      "distanceM": 32664,
+      "durationS": 3920
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-uppal",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}MotLsbOotLsbO",
+      "distanceM": 29291,
+      "durationS": 3515
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-malakpet",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}MkfJwvIkfJwvI",
+      "distanceM": 21646,
+      "durationS": 2598
+    },
+    {
+      "fromId": "dep-south-shamshabad",
+      "toId": "camp-gachibowli",
+      "variant": "baseline",
+      "polyline": "_bjhB_oo}MwwP~{BwwP~{B",
+      "distanceM": 25847,
+      "durationS": 3102
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-lbnagar",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_Nv}H~uJv}H~uJ",
+      "distanceM": 21315,
+      "durationS": 2558
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-mehdipatnam",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_NrkCflWrkCflW",
+      "distanceM": 33740,
+      "durationS": 4049
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-kukatpally",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_N{jD~iZ{jD~iZ",
+      "distanceM": 37903,
+      "durationS": 4549
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-uppal",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_N~{BjfJ~{BjfJ",
+      "distanceM": 16233,
+      "durationS": 1948
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-malakpet",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_NbjEfrObjEfrO",
+      "distanceM": 24289,
+      "durationS": 2915
+    },
+    {
+      "fromId": "dep-east-ghatkesar",
+      "toId": "camp-gachibowli",
+      "variant": "baseline",
+      "polyline": "_gmiB_ef_NgE~f^gE~f^",
+      "distanceM": 42434,
+      "durationS": 5092
+    }
+  ]
+}

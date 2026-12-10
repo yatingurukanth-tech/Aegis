@@ -1,0 +1,62 @@
+[
+  {
+    "id": "camp-lbnagar",
+    "name": "LB Nagar Relief Camp",
+    "loc": {
+      "lat": 17.338,
+      "lng": 78.56
+    },
+    "population": 1400,
+    "illustrative": true
+  },
+  {
+    "id": "camp-mehdipatnam",
+    "name": "Mehdipatnam Relief Camp",
+    "loc": {
+      "lat": 17.395,
+      "lng": 78.43
+    },
+    "population": 1100,
+    "illustrative": true
+  },
+  {
+    "id": "camp-kukatpally",
+    "name": "Kukatpally Relief Camp",
+    "loc": {
+      "lat": 17.495,
+      "lng": 78.4
+    },
+    "population": 1600,
+    "illustrative": true
+  },
+  {
+    "id": "camp-uppal",
+    "name": "Uppal Relief Camp",
+    "loc": {
+      "lat": 17.4,
+      "lng": 78.565
+    },
+    "population": 950,
+    "illustrative": true
+  },
+  {
+    "id": "camp-malakpet",
+    "name": "Malakpet Relief Camp",
+    "loc": {
+      "lat": 17.375,
+      "lng": 78.51
+    },
+    "population": 1250,
+    "illustrative": true
+  },
+  {
+    "id": "camp-gachibowli",
+    "name": "Gachibowli Relief Camp",
+    "loc": {
+      "lat": 17.442,
+      "lng": 78.36
+    },
+    "population": 800,
+    "illustrative": true
+  }
+]

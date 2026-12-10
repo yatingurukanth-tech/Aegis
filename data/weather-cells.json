@@ -1,0 +1,38 @@
+[
+  {
+    "id": "cell-north",
+    "name": "North Hyderabad (Begumpet / Kukatpally)",
+    "loc": {
+      "lat": 17.48,
+      "lng": 78.46
+    },
+    "illustrative": true
+  },
+  {
+    "id": "cell-centre",
+    "name": "Central Musi Basin",
+    "loc": {
+      "lat": 17.385,
+      "lng": 78.4867
+    },
+    "illustrative": true
+  },
+  {
+    "id": "cell-west",
+    "name": "West Corridor (Gachibowli / Mehdipatnam)",
+    "loc": {
+      "lat": 17.42,
+      "lng": 78.35
+    },
+    "illustrative": true
+  },
+  {
+    "id": "cell-east",
+    "name": "East Corridor (Uppal / LB Nagar)",
+    "loc": {
+      "lat": 17.4,
+      "lng": 78.56
+    },
+    "illustrative": true
+  }
+]

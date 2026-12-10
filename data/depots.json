@@ -1,0 +1,82 @@
+[
+  {
+    "id": "dep-central-bolarum",
+    "name": "Central Depot (Bolarum)",
+    "loc": {
+      "lat": 17.47,
+      "lng": 78.51
+    },
+    "stock": {
+      "water_l": 1200,
+      "food_kits": 600,
+      "med_kits": 250,
+      "generators": 6
+    },
+    "reserved": {},
+    "illustrative": true
+  },
+  {
+    "id": "dep-north-medchal",
+    "name": "North Depot (Medchal)",
+    "loc": {
+      "lat": 17.63,
+      "lng": 78.48
+    },
+    "stock": {
+      "water_l": 18000,
+      "food_kits": 1200,
+      "med_kits": 400,
+      "generators": 8
+    },
+    "reserved": {},
+    "illustrative": true
+  },
+  {
+    "id": "dep-west-patancheru",
+    "name": "West Depot (Patancheru)",
+    "loc": {
+      "lat": 17.53,
+      "lng": 78.265
+    },
+    "stock": {
+      "water_l": 15000,
+      "food_kits": 900,
+      "med_kits": 650,
+      "generators": 6
+    },
+    "reserved": {},
+    "illustrative": true
+  },
+  {
+    "id": "dep-south-shamshabad",
+    "name": "South Depot (Shamshabad)",
+    "loc": {
+      "lat": 17.26,
+      "lng": 78.4
+    },
+    "stock": {
+      "water_l": 22000,
+      "food_kits": 1000,
+      "med_kits": 350,
+      "generators": 10
+    },
+    "reserved": {},
+    "illustrative": true
+  },
+  {
+    "id": "dep-east-ghatkesar",
+    "name": "East Depot (Ghatkesar)",
+    "loc": {
+      "lat": 17.44,
+      "lng": 78.68
+    },
+    "stock": {
+      "water_l": 16000,
+      "food_kits": 1100,
+      "med_kits": 450,
+      "generators": 6
+    },
+    "reserved": {},
+    "illustrative": true
+  }
+]
