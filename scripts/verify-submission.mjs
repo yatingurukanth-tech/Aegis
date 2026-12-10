@@ -23,12 +23,13 @@ function checkBranches() {
     process.exit(1);
   }
 
-  const remoteBranches = execFileSync('git', ['branch', '-r', '--format=%(refname:short)'], {
+  const remoteBranches = execFileSync('git', ['branch', '-r', '--format=%(refname)'], {
     encoding: 'utf8',
   })
     .split(/\r?\n/)
     .map((s) => s.trim())
-    .filter((s) => s.length > 0 && !s.endsWith('/HEAD'));
+    .filter((s) => s.length > 0 && !s.endsWith('/HEAD'))
+    .map((s) => s.replace(/^refs\/remotes\//, ''));
 
   if (
     remoteBranches.length > 0 &&

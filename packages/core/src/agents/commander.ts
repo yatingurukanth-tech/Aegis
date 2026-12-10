@@ -87,10 +87,7 @@ export class CommanderAgent implements Agent {
     }
   }
 
-  private selectVehicleForOrder(
-    order: PurchaseOrder,
-    world: WorldSnapshot,
-  ): Vehicle | undefined {
+  private selectVehicleForOrder(order: PurchaseOrder, world: WorldSnapshot): Vehicle | undefined {
     const primaryDepotId = order.lines[0]?.depotId;
     const idleFleet = world.fleet.filter((v) => v.state === 'idle');
     if (idleFleet.length === 0) return undefined;
@@ -400,10 +397,7 @@ export class CommanderAgent implements Agent {
     });
   }
 
-  private async handleOverrideResolved(
-    event: AgentEvent,
-    ctx: AgentContext,
-  ): Promise<void> {
+  private async handleOverrideResolved(event: AgentEvent, ctx: AgentContext): Promise<void> {
     const overrideId = event.payload.overrideId;
     const resolution = event.payload.resolution;
     if (typeof overrideId !== 'string') return;
@@ -427,12 +421,7 @@ export class CommanderAgent implements Agent {
           world.depots.find((d) => d.id === order.lines[0]?.depotId) ??
           world.depots.find((d) => d.id === vehicle.homeDepotId);
         if (depot !== undefined) {
-          const route = await ctx.routing.getBaselineRoute(
-            depot.id,
-            camp.id,
-            depot.loc,
-            camp.loc,
-          );
+          const route = await ctx.routing.getBaselineRoute(depot.id, camp.id, depot.loc, camp.loc);
           route.vehicleId = vehicle.id;
           this.releaseVehicle(
             order,

@@ -42,8 +42,7 @@ export function pointInPolygon(point: LatLng, polygon: readonly LatLng[]): boole
 
     const intersect =
       pi.lat > point.lat !== pj.lat > point.lat &&
-      point.lng <
-        ((pj.lng - pi.lng) * (point.lat - pi.lat)) / (pj.lat - pi.lat + 0) + pi.lng;
+      point.lng < ((pj.lng - pi.lng) * (point.lat - pi.lat)) / (pj.lat - pi.lat + 0) + pi.lng;
     if (intersect) {
       inside = !inside;
     }
@@ -55,12 +54,7 @@ export function pointInPolygon(point: LatLng, polygon: readonly LatLng[]): boole
 /**
  * Checks whether closed line segments `(a1, a2)` and `(b1, b2)` intersect.
  */
-export function segmentsIntersect(
-  a1: LatLng,
-  a2: LatLng,
-  b1: LatLng,
-  b2: LatLng,
-): boolean {
+export function segmentsIntersect(a1: LatLng, a2: LatLng, b1: LatLng, b2: LatLng): boolean {
   const o1 = orientation(a1, a2, b1);
   const o2 = orientation(a1, a2, b2);
   const o3 = orientation(b1, b2, a1);

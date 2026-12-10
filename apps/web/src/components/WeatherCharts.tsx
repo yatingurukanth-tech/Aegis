@@ -67,9 +67,7 @@ export function WeatherCharts() {
   const ratioSeries = riverObs?.dailyRatios ?? [];
   const currentRatio = riverObs?.dischargeRatio ?? 0;
   const ratioMax =
-    ratioSeries.length > 0
-      ? Math.max(...ratioSeries, currentRatio, 2)
-      : Math.max(currentRatio, 2);
+    ratioSeries.length > 0 ? Math.max(...ratioSeries, currentRatio, 2) : Math.max(currentRatio, 2);
   const ratioPeak = ratioSeries.length > 0 ? Math.max(...ratioSeries) : currentRatio;
 
   const rainPolyline = buildPolylinePoints(rainSeries, rainMax);
@@ -78,9 +76,26 @@ export function WeatherCharts() {
   const ratioArea = buildAreaPoints(ratioSeries, ratioMax);
 
   return (
-    <section aria-label="Hydrometeorological Forecast Charts" style={{ display: 'grid', gap: '0.6rem' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-        <h3 style={{ margin: 0, fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+    <section
+      aria-label="Hydrometeorological Forecast Charts"
+      style={{ display: 'grid', gap: '0.6rem' }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '0.5rem',
+        }}
+      >
+        <h3
+          style={{
+            margin: 0,
+            fontSize: '0.82rem',
+            fontWeight: 700,
+            color: 'var(--text-secondary)',
+          }}
+        >
           Hydromet Telemetry
         </h3>
         {isStale ? (

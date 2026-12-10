@@ -134,6 +134,7 @@ export interface DecisionRecord {
   id: string;
   purpose: 'sentinel' | 'broker' | 'navigator' | 'commander' | 'field_report';
   provider: DecisionProvider;
+  ladder?: DecisionProvider[];
   stateHash?: string;
   answers: Record<string, Answer>;
   lowConfidence: string[];

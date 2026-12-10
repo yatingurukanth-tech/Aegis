@@ -1,6 +1,6 @@
 # AEGIS SWARM — Deployment Guide
 
-Concise runbook for building locally with Docker and deploying AEGIS SWARM to Google Cloud Run (`asia-south1` or `us-central1`).
+Concise runbook for building and deploying the **AEGIS SWARM** autonomous emergency response and supply chain coordination platform via Docker (`Dockerfile`) to Google Cloud Run (`asia-south1` or `us-central1`) or container hosts.
 
 ---
 

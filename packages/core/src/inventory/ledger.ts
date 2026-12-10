@@ -49,10 +49,7 @@ export function availableStock(depot: Depot): SupplyStock {
 /**
  * Reserves requested quantities on a depot (immutable). Returns false if any requested item exceeds available stock.
  */
-export function reserveStock(
-  depot: Depot,
-  items: SupplyItems,
-): { ok: boolean; depot: Depot } {
+export function reserveStock(depot: Depot, items: SupplyItems): { ok: boolean; depot: Depot } {
   const avail = availableStock(depot);
   for (const key of SUPPLY_ITEMS) {
     const qty = items[key] ?? 0;
@@ -228,8 +225,10 @@ export function planFulfillment(
   const byLargestStock = [...depots].sort((a, b) => {
     const availA = availableStock(a);
     const availB = availableStock(b);
-    const scoreA = availA.water_l + availA.food_kits * 10 + availA.med_kits * 20 + availA.generators * 500;
-    const scoreB = availB.water_l + availB.food_kits * 10 + availB.med_kits * 20 + availB.generators * 500;
+    const scoreA =
+      availA.water_l + availA.food_kits * 10 + availA.med_kits * 20 + availA.generators * 500;
+    const scoreB =
+      availB.water_l + availB.food_kits * 10 + availB.med_kits * 20 + availB.generators * 500;
     return scoreB - scoreA;
   });
 
@@ -240,7 +239,10 @@ export function planFulfillment(
   const candidates: FulfillmentCandidate[] = [];
   const seenSignatures = new Set<string>();
 
-  const rawPlans: Array<{ id: 'plan_a' | 'plan_b' | 'plan_c'; data: Omit<FulfillmentCandidate, 'id'> }> = [
+  const rawPlans: Array<{
+    id: 'plan_a' | 'plan_b' | 'plan_c';
+    data: Omit<FulfillmentCandidate, 'id'>;
+  }> = [
     { id: 'plan_a', data: planA },
     { id: 'plan_b', data: planB },
     { id: 'plan_c', data: planC },
@@ -256,6 +258,7 @@ export function planFulfillment(
     candidates.push({ id: assignedId, ...entry.data });
   }
 
-  const backordered = candidates.length === 0 || candidates.every((c) => Object.keys(c.shortfall).length > 0);
+  const backordered =
+    candidates.length === 0 || candidates.every((c) => Object.keys(c.shortfall).length > 0);
   return { candidates, backordered };
 }

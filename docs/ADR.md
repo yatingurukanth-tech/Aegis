@@ -1,6 +1,14 @@
 # Architecture Decision Records (ADRs) — AEGIS SWARM
 
-This document records the core architectural decisions for **AEGIS SWARM** (`aegis-swarm`), aligned with `docs/plan/01_PROJECT_BIBLE.md` and `docs/plan/02_CLEF_DECISION_SPEC.md`.
+This document records the core architectural decisions for **AEGIS SWARM** (`aegis-swarm`), our autonomous emergency response and supply chain logistics platform for disaster relief.
+
+| ADR     | Decision                                          | Problem Statement Pillar                                 |
+| ------- | ------------------------------------------------- | -------------------------------------------------------- |
+| ADR-001 | Single-container deployment & SSE tick gating     | Continuous real-time monitoring & resilient delivery     |
+| ADR-002 | Bounded persistence with memory fallback          | Auditability of autonomous relief orders & overrides     |
+| ADR-003 | 4-tier Clef decision ladder & fail-safe holds     | Collaborative specialized AI agents with safe escalation |
+| ADR-004 | Prioritized routing chain & quota protection      | Safe delivery routing around disrupted corridors         |
+| ADR-005 | Pure deterministic core (`packages/core` zero-IO) | Reproducible resource optimization & fleet telemetry     |
 
 ---
 

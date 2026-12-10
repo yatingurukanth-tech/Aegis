@@ -108,10 +108,7 @@ export interface InterpolatedPoint {
 /**
  * Interpolates a position along a polyline at `distanceM` meters from the start.
  */
-export function interpolateAlong(
-  points: readonly LatLng[],
-  distanceM: number,
-): InterpolatedPoint {
+export function interpolateAlong(points: readonly LatLng[], distanceM: number): InterpolatedPoint {
   const first = points[0];
   if (first === undefined) {
     return {

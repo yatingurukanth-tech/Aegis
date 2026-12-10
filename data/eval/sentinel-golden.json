@@ -1,13 +1,7 @@
 {
   "version": "1.0.0",
   "description": "Golden evaluation dataset for AEGIS SWARM Sentinel flood-danger assessment across all 12 Hyderabad corridors, calibrated to Project Bible §12-§13 and Clef Decision Spec §6 & §10.",
-  "criteria": [
-    "Normal",
-    "Watch",
-    "Warning",
-    "Severe",
-    "Critical"
-  ],
+  "criteria": ["Normal", "Watch", "Warning", "Severe", "Critical"],
   "cases": [
     {
       "id": "sg-001",

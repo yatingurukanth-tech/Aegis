@@ -219,9 +219,7 @@ export class NavigatorAgent implements Agent {
         name: this.name,
         status: 'idle',
         lastSummary:
-          pickedRoute !== undefined && staysSafe
-            ? `Rerouted ${vehicle.id}`
-            : `Held ${vehicle.id}`,
+          pickedRoute !== undefined && staysSafe ? `Rerouted ${vehicle.id}` : `Held ${vehicle.id}`,
         lastDecisionId: decision.id,
         lastProvider: decision.provider,
         lastCached: decision.cached,

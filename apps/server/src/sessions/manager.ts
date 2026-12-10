@@ -54,6 +54,8 @@ export type SseFrame =
 
 export type SseSubscriber = (frame: SseFrame) => void;
 
+export type SessionErrorStatus = 400 | 404 | 409 | 429;
+
 export class SessionError extends Error {
   readonly code:
     | 'SESSION_NOT_FOUND'
@@ -62,7 +64,7 @@ export class SessionError extends Error {
     | 'DEMO_ONLY_COMMAND'
     | 'NOT_FOUND'
     | 'CONFLICT';
-  readonly status: 400 | 404 | 409 | 429;
+  readonly status: SessionErrorStatus;
 
   constructor(
     code:
@@ -73,7 +75,7 @@ export class SessionError extends Error {
       | 'NOT_FOUND'
       | 'CONFLICT',
     message: string,
-    status: SessionError['status'],
+    status: SessionErrorStatus,
   ) {
     super(message);
     this.name = 'SessionError';
@@ -212,7 +214,10 @@ export class SessionManager {
       scenarioId,
       seed,
       world,
-      bus: null as unknown as MessageBus,
+      bus: new MessageBus({
+        getWorld: () => world,
+        dispatch: () => {},
+      }),
       firedScriptEvents: new Set<string>(),
       subscribers: new Set<SseSubscriber>(),
       ringBuffer: [],
@@ -257,11 +262,7 @@ export class SessionManager {
     return true;
   }
 
-  subscribe(
-    sessionId: string,
-    subscriber: SseSubscriber,
-    lastEventId?: string,
-  ): () => void {
+  subscribe(sessionId: string, subscriber: SseSubscriber, lastEventId?: string): () => void {
     const session = this.requireSession(sessionId);
     session.lastActiveMs = this.now();
 
@@ -320,10 +321,7 @@ export class SessionManager {
 
       if (session.mode === 'demo') {
         this.applyDemoEnvironment(session);
-      } else if (
-        this.openMeteo &&
-        this.now() - session.lastLivePollMs >= LIVE_WEATHER_POLL_MS
-      ) {
+      } else if (this.openMeteo && this.now() - session.lastLivePollMs >= LIVE_WEATHER_POLL_MS) {
         await this.pollLiveWeather(session);
       }
 
@@ -478,7 +476,10 @@ export class SessionManager {
           resolvedBy: cmd.resolvedBy ? sanitizeNote(cmd.resolvedBy, 64) : 'commander',
           resolvedSim: session.world.simTimeS,
         };
-        session.world = applyWorldAction(session.world, { type: 'upsert_override', item: resolved });
+        session.world = applyWorldAction(session.world, {
+          type: 'upsert_override',
+          item: resolved,
+        });
         session.bus.emit({
           agent: 'human',
           type: 'override.resolved',
@@ -550,10 +551,12 @@ export class SessionManager {
             purpose: req.purpose,
             stateHash: outcome.stateHash,
             provider: outcome.provider,
-            ladder: [outcome.provider],
+            ladder: outcome.ladder,
             cached: outcome.cached,
             latencyMs: outcome.latencyMs,
             answers: outcome.answers,
+            ...(outcome.rulesBaseline ? { rulesBaseline: outcome.rulesBaseline } : {}),
+            ...(outcome.usage ? { usage: outcome.usage } : {}),
             escalatedFrom: outcome.escalatedFrom,
             lowConfidence: outcome.lowConfidence,
           };
@@ -576,7 +579,11 @@ export class SessionManager {
               agent: agentId,
               type: 'override.requested',
               summary: `Override required for ${ov.questionId}`,
-              payload: { overrideId: ov.id, questionId: ov.questionId, safeDefault: ov.safeDefault },
+              payload: {
+                overrideId: ov.id,
+                questionId: ov.questionId,
+                safeDefault: ov.safeDefault,
+              },
               decisionId: outcome.id,
             });
           }

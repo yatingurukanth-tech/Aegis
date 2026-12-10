@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useSwarmStore } from '../store/useSwarmStore.js';
 import type { OverrideItem } from '../types/contracts.js';
 import { IconAlert, IconCheck, IconClose, IconPause, IconShield } from './Icons.js';
@@ -37,9 +37,19 @@ export function OverrideDrawer() {
   const overrideDrawerOpen = useSwarmStore((s) => s.overrideDrawerOpen);
   const setOverrideDrawerOpen = useSwarmStore((s) => s.setOverrideDrawerOpen);
   const sendCommand = useSwarmStore((s) => s.sendCommand);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!overrideDrawerOpen) return;
+    if (!overrideDrawerOpen) {
+      previousFocusRef.current?.focus();
+      previousFocusRef.current = null;
+      return;
+    }
+    previousFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeBtnRef.current?.focus();
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOverrideDrawerOpen(false);
@@ -121,6 +131,7 @@ export function OverrideDrawer() {
             </span>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             className="btn btn-sm"
             aria-label="Close Human Override Queue"

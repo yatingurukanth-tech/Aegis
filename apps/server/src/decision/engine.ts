@@ -1,6 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   type Answer,
   type DecisionProvider,
@@ -11,6 +10,7 @@ import {
   type QuestionSpec,
 } from '@aegis/core';
 import { BudgetGovernor, estimateClefNeurons } from '../budget/index.js';
+import { resolveDataFilePath } from '../infra/index.js';
 import { ClefClient, type ClefModel } from '../providers/clef.js';
 import { GeminiDecisionClient } from '../providers/gemini-decision.js';
 
@@ -90,9 +90,15 @@ export interface DecisionEngineOptions {
   onOverride?: (override: OverrideItem) => void;
 }
 
+/**
+ * Extended outcome returned by `DecisionEngine.decide()`, including any fail-safe
+ * `OverrideItem`s created, the normalized `stateHash`, tier `ladder`, and optional `rulesBaseline`.
+ */
 export interface DecideOutcome extends DecisionResult {
   overrides: OverrideItem[];
   stateHash: string;
+  ladder: DecisionProvider[];
+  rulesBaseline?: Record<string, Answer>;
 }
 
 function loadRecordedDecisions(filePath: string): RecordedDecisionMap {
@@ -276,15 +282,19 @@ export class DecisionEngine {
     this.onRecord = options.onRecord;
     this.onOverride = options.onOverride;
 
-    const recordedPath =
-      options.recordedPath ?? resolve(process.cwd(), '../../data/clef-recorded.json');
+    const recordedPath = options.recordedPath ?? resolveDataFilePath('clef-recorded.json');
     this.recorded = options.recordedDecisions ?? loadRecordedDecisions(recordedPath);
   }
 
+  /** Clears the in-memory 30-minute decision LRU cache. */
   clearCache(): void {
     this.cache.clear();
   }
 
+  /**
+   * Executes the 4-tier decision ladder (`clef-flash` -> `clef` -> `gemini-decision-1` -> `rules`)
+   * with state hashing, LRU + recorded cache lookup, budget enforcement, and fail-safe overrides.
+   */
   async decide(req: DecisionRequest): Promise<DecideOutcome> {
     const startMs = this.now();
     const id = `dec_${randomUUID().slice(0, 8)}`;
@@ -304,6 +314,7 @@ export class DecisionEngine {
         latencyMs: 0,
         overrides: [],
         stateHash,
+        ladder: [cachedEntry.result.provider],
       };
     }
 
@@ -319,6 +330,7 @@ export class DecisionEngine {
         latencyMs: 0,
         overrides: [],
         stateHash,
+        ladder: ['recorded'],
       };
       this.emitRecord(outcome, req.purpose, stateHash, ['recorded'], undefined);
       return outcome;
@@ -339,40 +351,18 @@ export class DecisionEngine {
     let escalatedFrom: string[] | undefined;
 
     // 3. Budget check & Tier 1/2 (Clef)
-    const clefAllowed =
-      this.clef.isConfigured() &&
-      this.budget.canSpend('cf_neurons', {
-        ...(req.sessionId ? { sessionId: req.sessionId } : {}),
-      }).allowed;
-
-    if (clefAllowed) {
+    if (this.canSpendClef(req.sessionId)) {
       try {
-        ladder.push(primaryModel);
-        const primaryRes = await this.clef.run({
-          model: primaryModel,
-          state: req.state,
-          questions: req.questions,
-        });
-        const neurons = estimateClefNeurons(primaryModel, {
-          ...(primaryRes.usage.neurons !== undefined ? { neurons: primaryRes.usage.neurons } : {}),
-          ...(primaryRes.usage.inputTokens !== undefined
-            ? { inputTokens: primaryRes.usage.inputTokens }
-            : {}),
-          charCount: JSON.stringify({ state: req.state, questions: req.questions }).length,
-        });
-        this.budget.record('cf_neurons', {
-          amount: neurons,
-          ...(req.sessionId ? { sessionId: req.sessionId } : {}),
-        });
-
+        const primary = await this.runClefTier(
+          primaryModel,
+          req.state,
+          req.questions,
+          req.sessionId,
+          ladder,
+        );
         chosenProvider = primaryModel;
-        answers = { ...primaryRes.answers };
-        usage = {
-          ...(primaryRes.usage.inputTokens !== undefined
-            ? { inputTokens: primaryRes.usage.inputTokens }
-            : {}),
-          neurons,
-        };
+        answers = { ...primary.answers };
+        usage = primary.usage;
 
         // Check low-confidence & disagreement -> subset escalate to `clef`
         const initialLow = findLowConfidenceQuestions(
@@ -385,9 +375,7 @@ export class DecisionEngine {
         if (
           initialLow.length > 0 &&
           primaryModel === 'clef-flash' &&
-          this.budget.canSpend('cf_neurons', {
-            ...(req.sessionId ? { sessionId: req.sessionId } : {}),
-          }).allowed
+          this.canSpendClef(req.sessionId)
         ) {
           const subsetQuestions: Record<string, QuestionSpec> = {};
           for (const qId of initialLow) {
@@ -395,31 +383,21 @@ export class DecisionEngine {
             if (spec) subsetQuestions[qId] = spec;
           }
           try {
-            ladder.push('clef');
-            const escRes = await this.clef.run({
-              model: 'clef',
-              state: req.state,
-              questions: subsetQuestions,
-            });
-            const escNeurons = estimateClefNeurons('clef', {
-              ...(escRes.usage.neurons !== undefined ? { neurons: escRes.usage.neurons } : {}),
-              ...(escRes.usage.inputTokens !== undefined
-                ? { inputTokens: escRes.usage.inputTokens }
-                : {}),
-              charCount: JSON.stringify({ state: req.state, questions: subsetQuestions }).length,
-            });
-            this.budget.record('cf_neurons', {
-              amount: escNeurons,
-              ...(req.sessionId ? { sessionId: req.sessionId } : {}),
-            });
-            answers = { ...answers, ...escRes.answers };
+            const escalated = await this.runClefTier(
+              'clef',
+              req.state,
+              subsetQuestions,
+              req.sessionId,
+              ladder,
+            );
+            answers = { ...answers, ...escalated.answers };
             escalatedFrom = initialLow;
             chosenProvider = 'clef';
             usage = {
-              ...(usage.inputTokens !== undefined || escRes.usage.inputTokens !== undefined
-                ? { inputTokens: (usage.inputTokens ?? 0) + (escRes.usage.inputTokens ?? 0) }
+              ...(usage.inputTokens !== undefined || escalated.usage.inputTokens !== undefined
+                ? { inputTokens: (usage.inputTokens ?? 0) + (escalated.usage.inputTokens ?? 0) }
                 : {}),
-              neurons: (usage.neurons ?? 0) + escNeurons,
+              neurons: (usage.neurons ?? 0) + (escalated.usage.neurons ?? 0),
             };
           } catch {
             // Escalation failed; keep primary answers and let lowConfidence trigger OverrideItem
@@ -516,10 +494,48 @@ export class DecisionEngine {
       ...result,
       overrides,
       stateHash,
+      ladder: ladder.length > 0 ? ladder : [result.provider],
+      ...(rulesBaseline ? { rulesBaseline } : {}),
     };
 
-    this.emitRecord(outcome, req.purpose, stateHash, ladder, rulesBaseline);
+    this.emitRecord(outcome, req.purpose, stateHash, outcome.ladder, rulesBaseline);
     return outcome;
+  }
+
+  private canSpendClef(sessionId: string | undefined): boolean {
+    return (
+      this.clef.isConfigured() &&
+      this.budget.canSpend('cf_neurons', {
+        ...(sessionId ? { sessionId } : {}),
+      }).allowed
+    );
+  }
+
+  private async runClefTier(
+    model: ClefModel,
+    state: unknown,
+    questions: Record<string, QuestionSpec>,
+    sessionId: string | undefined,
+    ladder: DecisionProvider[],
+  ): Promise<{ answers: Record<string, Answer>; usage: NonNullable<DecisionResult['usage']> }> {
+    ladder.push(model);
+    const res = await this.clef.run({ model, state, questions });
+    const neurons = estimateClefNeurons(model, {
+      ...(res.usage.neurons !== undefined ? { neurons: res.usage.neurons } : {}),
+      ...(res.usage.inputTokens !== undefined ? { inputTokens: res.usage.inputTokens } : {}),
+      charCount: JSON.stringify({ state, questions }).length,
+    });
+    this.budget.record('cf_neurons', {
+      amount: neurons,
+      ...(sessionId ? { sessionId } : {}),
+    });
+    return {
+      answers: res.answers,
+      usage: {
+        ...(res.usage.inputTokens !== undefined ? { inputTokens: res.usage.inputTokens } : {}),
+        neurons,
+      },
+    };
   }
 
   private emitRecord(

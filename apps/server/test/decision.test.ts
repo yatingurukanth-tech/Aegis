@@ -1,7 +1,9 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { DecisionRecord, DecisionRequest, OverrideItem } from '@aegis/core';
 import { BudgetGovernor } from '../src/budget/index.js';
 import { DecisionEngine, computeDecisionStateHash } from '../src/decision/index.js';
+import { resolveDataFilePath } from '../src/infra/index.js';
 import { ClefClient } from '../src/providers/clef.js';
 import { GeminiDecisionClient } from '../src/providers/gemini-decision.js';
 
@@ -44,7 +46,11 @@ describe('DecisionEngine', () => {
           JSON.stringify({
             result: {
               answers: {
-                musi__danger: { type: 'score', probabilities: [0, 0, 0.1, 0.8, 0.1], confidence: 0.8 },
+                musi__danger: {
+                  type: 'score',
+                  probabilities: [0, 0, 0.1, 0.8, 0.1],
+                  confidence: 0.8,
+                },
                 musi__closure: { type: 'noul', noul: 0.92 },
               },
               usage: { total_input_tokens: 300 },
@@ -83,7 +89,8 @@ describe('DecisionEngine', () => {
     const overrides: OverrideItem[] = [];
 
     const clefFetch = vi.fn((input: Parameters<typeof fetch>[0]) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('clef-flash')) {
         // musi__danger disagrees with rules (0 vs 3 -> diff 3 >= 2), musi__closure is confident
         return Promise.resolve(
@@ -91,7 +98,11 @@ describe('DecisionEngine', () => {
             JSON.stringify({
               result: {
                 answers: {
-                  musi__danger: { type: 'score', probabilities: [0.85, 0.15, 0, 0, 0], confidence: 0.85 },
+                  musi__danger: {
+                    type: 'score',
+                    probabilities: [0.85, 0.15, 0, 0, 0],
+                    confidence: 0.85,
+                  },
                   musi__closure: { type: 'noul', noul: 0.91 },
                 },
               },
@@ -141,7 +152,8 @@ describe('DecisionEngine', () => {
   it('goes straight to clef when highStakes is true', async () => {
     const calledUrls: string[] = [];
     const clefFetch = vi.fn((input: Parameters<typeof fetch>[0]) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       calledUrls.push(url);
       return Promise.resolve(
         new Response(
@@ -186,8 +198,8 @@ describe('DecisionEngine', () => {
   });
 
   it('falls back to gemini-decision-1 when Clef fails or budget is exhausted, and to rules when Gemini fails', async () => {
-    const clefFailFetch = vi.fn(
-      () => Promise.resolve(new Response(JSON.stringify({ error: 'rate limit' }), { status: 429 })),
+    const clefFailFetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ error: 'rate limit' }), { status: 429 })),
     ) as unknown as typeof fetch;
 
     const geminiOkFetch = vi.fn(() => {
@@ -197,7 +209,13 @@ describe('DecisionEngine', () => {
             answers: {
               musi__danger: {
                 type: 'score',
-                probabilities: { level_0: 0, level_1: 0, level_2: 0.1, level_3: 0.85, level_4: 0.05 },
+                probabilities: {
+                  level_0: 0,
+                  level_1: 0,
+                  level_2: 0.1,
+                  level_3: 0.85,
+                  level_4: 0.05,
+                },
                 confidence: 0.85,
               },
               musi__closure: { type: 'noul', noul: 0.88 },
@@ -219,8 +237,8 @@ describe('DecisionEngine', () => {
 
     // Budget cap exhausted -> skips Clef, and Gemini fails -> falls back to rules (never throws)
     const budget = new BudgetGovernor({ cfDailyNeuronCap: 0 });
-    const geminiFailFetch = vi.fn(
-      () => Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500 })),
+    const geminiFailFetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 500 })),
     ) as unknown as typeof fetch;
 
     const engineRules = new DecisionEngine({
@@ -249,5 +267,12 @@ describe('DecisionEngine', () => {
     const res = await engine.decide(req);
     expect(res.provider).toBe('recorded');
     expect(res.cached).toBe(true);
+    expect(res.ladder).toEqual(['recorded']);
+  });
+
+  it('resolves data files from data/ regardless of cwd', () => {
+    expect(existsSync(resolveDataFilePath('baked-routes.json'))).toBe(true);
+    expect(existsSync(resolveDataFilePath('zones.json'))).toBe(true);
+    expect(existsSync(resolveDataFilePath('eval/sentinel-golden.json'))).toBe(true);
   });
 });

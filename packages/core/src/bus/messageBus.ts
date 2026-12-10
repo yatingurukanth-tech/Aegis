@@ -1,18 +1,9 @@
 import { destinationPoint, bearingDeg, haversineM } from '../geo/distance.js';
 import { polylineIntersectsPolygon } from '../geo/polygon.js';
 import { decodePolyline, encodePolyline, polylineLengthM } from '../geo/polyline.js';
-import type {
-  DecisionRequest,
-  DecisionResult,
-  SituationBrief,
-} from '../schemas/decision.js';
+import type { DecisionRequest, DecisionResult, SituationBrief } from '../schemas/decision.js';
 import type { Hazard, PurchaseOrder, ReliefRequest, RoutePlan } from '../schemas/domain.js';
-import type {
-  AgentEvent,
-  AgentId,
-  AgentRoleId,
-  HandoffPayload,
-} from '../schemas/events.js';
+import type { AgentEvent, AgentId, AgentRoleId, HandoffPayload } from '../schemas/events.js';
 import type { LatLng } from '../schemas/geo.js';
 import type { WorldSnapshot } from '../schemas/world.js';
 import { newId } from '../utils/id.js';
@@ -45,6 +36,8 @@ export interface BriefPort {
     order: PurchaseOrder;
     request: ReliefRequest;
     provider: string;
+    campName?: string;
+    hazardExposure?: 'none' | 'low' | 'high';
   }): Promise<string>;
 }
 

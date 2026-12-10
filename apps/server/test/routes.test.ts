@@ -42,7 +42,10 @@ describe('Server REST, Security & SSE routes', () => {
       expect(health.headers.get('x-content-type-options')).toBe('nosniff');
       expect(health.headers.get('x-frame-options')).toBe('DENY');
       expect(health.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
-      expect(health.headers.get('content-security-policy')).toContain("default-src 'self'");
+      expect(health.headers.get('permissions-policy')).toContain('geolocation=()');
+      const csp = health.headers.get('content-security-policy') ?? '';
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
 
       const cfg = await app.request('/api/config');
       expect(cfg.status).toBe(200);
@@ -180,6 +183,66 @@ describe('Server REST, Security & SSE routes', () => {
         controller.abort();
       }
       expect(collected).toContain('event: snapshot');
+    } finally {
+      sessionManager.dispose();
+    }
+  });
+
+  it('serves on-demand brief, handles create_request & resolve_override conflicts, and blocks path traversal', async () => {
+    const { app, sessionManager } = createTestHarness();
+    try {
+      const world = sessionManager.createSession({ mode: 'demo', clientIp: '127.0.0.1' });
+
+      const briefRes = await app.request(`/api/sessions/${world.sessionId}/brief`);
+      expect(briefRes.status).toBe(200);
+      const briefJson = (await briefRes.json()) as { headline: string; bullets: string[] };
+      expect(briefJson.headline.length).toBeGreaterThan(0);
+
+      const reqRes = await app.request(`/api/sessions/${world.sessionId}/commands`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          type: 'create_request',
+          campId: 'camp-malakpet',
+          priority: 'high',
+          items: { water_l: 1000 },
+          note: 'Route test request',
+        }),
+      });
+      expect(reqRes.status).toBe(200);
+
+      // Inject an override and test 200 resolve + 409 conflict on repeat resolution
+      const snap = sessionManager.getSnapshot(world.sessionId);
+      const pendingOvr = snap.overrides.find((o) => o.status === 'pending');
+      if (pendingOvr) {
+        const resolve1 = await app.request(`/api/sessions/${world.sessionId}/commands`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            type: 'resolve_override',
+            overrideId: pendingOvr.id,
+            resolution: 'approved',
+          }),
+        });
+        expect(resolve1.status).toBe(200);
+
+        const resolve2 = await app.request(`/api/sessions/${world.sessionId}/commands`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            type: 'resolve_override',
+            overrideId: pendingOvr.id,
+            resolution: 'held',
+          }),
+        });
+        expect(resolve2.status).toBe(409);
+      }
+
+      const traversal = await app.request('/..%5cpackage.json');
+      expect(traversal.status).toBe(404);
+
+      const missingAsset = await app.request('/assets/nonexistent.js');
+      expect(missingAsset.status).toBe(404);
     } finally {
       sessionManager.dispose();
     }

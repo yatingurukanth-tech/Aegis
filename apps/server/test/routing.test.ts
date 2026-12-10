@@ -39,7 +39,8 @@ describe('RoutingService', () => {
     const osrmPoly = encodePolyline([from.loc, { lat: 17.44, lng: 78.46 }, to.loc]);
 
     const fetchMock = vi.fn((input: Parameters<typeof fetch>[0]) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('routes.googleapis.com')) {
         return Promise.resolve(
           new Response(
@@ -88,7 +89,10 @@ describe('RoutingService', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     // Different destination: budget cap reached -> skips Google Routes and uses OSRM
-    const c3 = await router.getCandidates(from, { id: 'camp-uppal', loc: { lat: 17.4, lng: 78.56 } });
+    const c3 = await router.getCandidates(from, {
+      id: 'camp-uppal',
+      loc: { lat: 17.4, lng: 78.56 },
+    });
     expect(c3[0]?.source).toBe('osrm');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -122,9 +126,9 @@ describe('RoutingService', () => {
     });
 
     // Verify baseline actually intersects hazard
-    expect(polylineIntersectsPolygon(decodePolyline(encodePolyline([from.loc, to.loc])), hazard.polygon)).toBe(
-      true,
-    );
+    expect(
+      polylineIntersectsPolygon(decodePolyline(encodePolyline([from.loc, to.loc])), hazard.polygon),
+    ).toBe(true);
 
     const res = await router.findSafeRoute(from, to, [hazard], { vehicleId: 'veh-1' });
     expect(res.ok).toBe(true);

@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { z } from 'zod';
 import {
   type Hazard,
@@ -9,7 +8,7 @@ import {
   type RouteVariant,
 } from '@aegis/core';
 import { BudgetGovernor } from '../budget/index.js';
-import { CircuitBreaker, ProviderError, fetchJson } from '../infra/index.js';
+import { CircuitBreaker, ProviderError, fetchJson, resolveDataFilePath } from '../infra/index.js';
 import {
   computePerpendicularBypassWaypoints,
   decodePolyline,
@@ -157,13 +156,17 @@ export class RoutingService {
     this.now = options.now ?? (() => Date.now());
     this.googleBreaker =
       options.googleBreaker ??
-      new CircuitBreaker({ name: 'google-routes', failureThreshold: 3, cooldownMs: 60_000, now: this.now });
+      new CircuitBreaker({
+        name: 'google-routes',
+        failureThreshold: 3,
+        cooldownMs: 60_000,
+        now: this.now,
+      });
     this.osrmBreaker =
       options.osrmBreaker ??
       new CircuitBreaker({ name: 'osrm', failureThreshold: 3, cooldownMs: 60_000, now: this.now });
 
-    const bakedPath =
-      options.bakedRoutesPath ?? resolve(process.cwd(), '../../data/baked-routes.json');
+    const bakedPath = options.bakedRoutesPath ?? resolveDataFilePath('baked-routes.json');
     const entries = options.bakedRoutes ?? loadBakedRoutesFromDisk(bakedPath);
     for (const entry of entries) {
       const key = `${entry.fromId}->${entry.toId}:${entry.variant}`;
@@ -223,8 +226,7 @@ export class RoutingService {
 
     // 4. OSRM fallback
     const canTryOsrm =
-      candidates.length === 0 &&
-      (this.providerMode === 'auto' || this.providerMode === 'osrm');
+      candidates.length === 0 && (this.providerMode === 'auto' || this.providerMode === 'osrm');
 
     if (canTryOsrm) {
       try {

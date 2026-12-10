@@ -19,8 +19,18 @@ export const STALE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_TIMEOUT_MS = 4_000;
 
 export const DEFAULT_WEATHER_CELLS: readonly WeatherCell[] = [
-  { id: 'north', name: 'Secunderabad / Bolarum', loc: { lat: 17.48, lng: 78.46 }, illustrative: true },
-  { id: 'centre', name: 'Nampally / Abids', loc: { lat: 17.385, lng: 78.4867 }, illustrative: true },
+  {
+    id: 'north',
+    name: 'Secunderabad / Bolarum',
+    loc: { lat: 17.48, lng: 78.46 },
+    illustrative: true,
+  },
+  {
+    id: 'centre',
+    name: 'Nampally / Abids',
+    loc: { lat: 17.385, lng: 78.4867 },
+    illustrative: true,
+  },
   { id: 'west', name: 'HITEC / Gachibowli', loc: { lat: 17.42, lng: 78.35 }, illustrative: true },
   { id: 'east', name: 'Uppal / LB Nagar', loc: { lat: 17.4, lng: 78.56 }, illustrative: true },
 ];
@@ -186,7 +196,9 @@ export class OpenMeteoClient {
       });
   }
 
-  async getForecast(cells: readonly WeatherCell[] = DEFAULT_WEATHER_CELLS): Promise<WeatherCellObs[]> {
+  async getForecast(
+    cells: readonly WeatherCell[] = DEFAULT_WEATHER_CELLS,
+  ): Promise<WeatherCellObs[]> {
     const nowMs = this.now();
     if (this.forecastCache && nowMs - this.forecastCache.fetchedAtMs < this.forecastTtlMs) {
       return this.forecastCache.value;
@@ -205,7 +217,9 @@ export class OpenMeteoClient {
     return promise;
   }
 
-  async getFlood(stations: readonly FloodStationSpec[] = DEFAULT_FLOOD_STATIONS): Promise<RiverObs[]> {
+  async getFlood(
+    stations: readonly FloodStationSpec[] = DEFAULT_FLOOD_STATIONS,
+  ): Promise<RiverObs[]> {
     const nowMs = this.now();
     if (this.floodCache && nowMs - this.floodCache.fetchedAtMs < this.floodTtlMs) {
       return this.floodCache.value;
@@ -264,12 +278,18 @@ export class OpenMeteoClient {
       const parsed: WeatherCellObs[] = cells.map((cell, idx) => {
         const item = items[idx];
         if (!item) {
-          throw new ProviderError('schema', 'open-meteo', `Missing forecast item at index ${String(idx)}`);
+          throw new ProviderError(
+            'schema',
+            'open-meteo',
+            `Missing forecast item at index ${String(idx)}`,
+          );
         }
         const currentRain = round1(item.current?.precipitation ?? 0);
         const windKph = round1(item.current?.wind_speed_10m ?? 0);
         const windGustsKph =
-          item.current?.wind_gusts_10m !== undefined ? round1(item.current.wind_gusts_10m) : undefined;
+          item.current?.wind_gusts_10m !== undefined
+            ? round1(item.current.wind_gusts_10m)
+            : undefined;
 
         const { rainNext3hMm, rain24hMm, rainTrend } = computeRainTrend(
           currentRain,
@@ -351,7 +371,11 @@ export class OpenMeteoClient {
       const parsed: RiverObs[] = stations.map((station, idx) => {
         const item = items[idx];
         if (!item) {
-          throw new ProviderError('schema', 'open-meteo', `Missing flood item at index ${String(idx)}`);
+          throw new ProviderError(
+            'schema',
+            'open-meteo',
+            `Missing flood item at index ${String(idx)}`,
+          );
         }
         const dailySeries: RiverDailyPoint[] = [];
         const past60Values: number[] = [];

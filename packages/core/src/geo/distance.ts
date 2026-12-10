@@ -33,8 +33,7 @@ export function bearingDeg(a: LatLng, b: LatLng): number {
   const dLng = (b.lng - a.lng) * DEG_TO_RAD;
 
   const y = Math.sin(dLng) * Math.cos(lat2);
-  const x =
-    Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
   const raw = Math.atan2(y, x) * RAD_TO_DEG;
   return (raw + 360) % 360;
 }
@@ -53,8 +52,7 @@ export function destinationPoint(origin: LatLng, distanceM: number, bearing: num
   const lng1 = origin.lng * DEG_TO_RAD;
 
   const sinLat2 =
-    Math.sin(lat1) * Math.cos(angDist) +
-    Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng);
+    Math.sin(lat1) * Math.cos(angDist) + Math.cos(lat1) * Math.sin(angDist) * Math.cos(brng);
   const lat2 = Math.asin(Math.max(-1, Math.min(1, sinLat2)));
   const y = Math.sin(brng) * Math.sin(angDist) * Math.cos(lat1);
   const x = Math.cos(angDist) - Math.sin(lat1) * Math.sin(lat2);

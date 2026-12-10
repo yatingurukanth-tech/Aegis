@@ -1,10 +1,6 @@
 import type { Agent, AgentContext } from '../bus/messageBus.js';
 import { polylineIntersectsPolygon } from '../geo/polygon.js';
-import {
-  planFulfillment,
-  reserveStock,
-  type HazardExposure,
-} from '../inventory/ledger.js';
+import { planFulfillment, reserveStock, type HazardExposure } from '../inventory/ledger.js';
 import type { Answer, DecisionRequest, QuestionSpec } from '../schemas/decision.js';
 import type { PurchaseOrder, ReliefRequest } from '../schemas/domain.js';
 import type { AgentEvent } from '../schemas/events.js';
@@ -37,7 +33,10 @@ export class BrokerAgent implements Agent {
 
   async onTick(world: WorldSnapshot, ctx: AgentContext): Promise<void> {
     for (const req of world.requests) {
-      if ((req.status === undefined || req.status === 'pending') && !this.handledRequests.has(req.id)) {
+      if (
+        (req.status === undefined || req.status === 'pending') &&
+        !this.handledRequests.has(req.id)
+      ) {
         await this.planRequest(req, world, ctx);
       }
     }
@@ -75,12 +74,7 @@ export class BrokerAgent implements Agent {
       return hit ? 'high' : 'none';
     };
 
-    const { candidates, backordered } = planFulfillment(
-      request,
-      world.depots,
-      camp,
-      exposureFn,
-    );
+    const { candidates, backordered } = planFulfillment(request, world.depots, camp, exposureFn);
 
     if (candidates.length === 0) {
       ctx.dispatch({
@@ -103,7 +97,8 @@ export class BrokerAgent implements Agent {
 
     const criteria: Record<string, string> = {};
     for (const c of candidates) {
-      criteria[c.id] = `${c.depots.join('+')} (${String(c.fillPct)}% fill, ${String(c.etaMin)}m ETA, ${c.hazardExposure} risk)`;
+      criteria[c.id] =
+        `${c.depots.join('+')} (${String(c.fillPct)}% fill, ${String(c.etaMin)}m ETA, ${c.hazardExposure} risk)`;
     }
     criteria.hold_for_clearance = 'Hold fulfillment until flood corridor clears';
 
@@ -258,6 +253,8 @@ export class BrokerAgent implements Agent {
           order: draftOrder,
           request,
           provider: decision.provider,
+          campName: camp.name,
+          hazardExposure: chosen.hazardExposure,
         });
         draftOrder.rationale = rationale;
       } catch {

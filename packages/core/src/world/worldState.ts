@@ -178,7 +178,9 @@ export function applyWorldAction(world: WorldSnapshot, action: WorldAction): Wor
         zoneStates: { ...world.zoneStates, [action.state.zoneId]: action.state },
       };
     case 'upsert_hazard': {
-      const idx = world.hazards.findIndex((h) => h.zoneId === action.hazard.zoneId && h.clearedSim === undefined);
+      const idx = world.hazards.findIndex(
+        (h) => h.zoneId === action.hazard.zoneId && h.clearedSim === undefined,
+      );
       const hazards = [...world.hazards];
       if (idx >= 0) {
         hazards[idx] = action.hazard;

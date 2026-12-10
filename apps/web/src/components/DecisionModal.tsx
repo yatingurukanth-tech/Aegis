@@ -1,25 +1,12 @@
 import { useEffect, useRef } from 'react';
+import { clampPct, providerBadgeClass } from '../lib/formatters.js';
 import { useSwarmStore } from '../store/useSwarmStore.js';
-import type { Answer, DecisionProvider } from '../types/contracts.js';
+import type { Answer } from '../types/contracts.js';
 import { IconAlert, IconClose } from './Icons.js';
-
-function getProviderBadgeClass(provider: DecisionProvider): string {
-  switch (provider) {
-    case 'clef-flash':
-    case 'clef':
-      return 'badge badge-info';
-    case 'gemini-decision-1':
-      return 'badge badge-ok';
-    case 'recorded':
-    case 'cached':
-      return 'badge badge-watch';
-    case 'rules':
-      return 'badge badge-warn';
-  }
-}
 
 function renderAnswerDetails(answer: Answer) {
   if (answer.type === 'noul') {
+    const pct = clampPct(answer.p);
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
@@ -27,6 +14,11 @@ function renderAnswerDetails(answer: Answer) {
           {(answer.confidence * 100).toFixed(0)}%)
         </div>
         <div
+          role="progressbar"
+          aria-label="Yes/No probability"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={pct}
           style={{
             blockSize: '6px',
             background: 'var(--bg-inset)',
@@ -36,7 +28,7 @@ function renderAnswerDetails(answer: Answer) {
         >
           <div
             style={{
-              inlineSize: `${String(Math.min(100, Math.max(0, answer.p * 100)))}%`,
+              inlineSize: `${String(pct)}%`,
               blockSize: '100%',
               background: 'var(--accent-primary)',
             }}
@@ -53,41 +45,48 @@ function renderAnswerDetails(answer: Answer) {
         <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.78rem' }}>
           Top: <strong>{answer.top}</strong> (confidence {(answer.confidence * 100).toFixed(0)}%)
         </div>
-        {entries.map(([option, prob]) => (
-          <div
-            key={option}
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(80px, 120px) 1fr 48px',
-              alignItems: 'center',
-              gap: '0.4rem',
-              fontSize: '0.75rem',
-            }}
-          >
-            <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
-              {option}
-            </span>
+        {entries.map(([option, prob]) => {
+          const pct = clampPct(prob);
+          return (
             <div
+              key={option}
               style={{
-                blockSize: '6px',
-                background: 'var(--bg-inset)',
-                borderRadius: '999px',
-                overflow: 'hidden',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(80px, 120px) 1fr 48px',
+                alignItems: 'center',
+                gap: '0.4rem',
+                fontSize: '0.75rem',
               }}
             >
+              <span style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}>
+                {option}
+              </span>
               <div
+                role="progressbar"
+                aria-label={`${option} probability`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={pct}
                 style={{
-                  inlineSize: `${String(Math.min(100, Math.max(0, prob * 100)))}%`,
-                  blockSize: '100%',
-                  background: option === answer.top ? 'var(--status-ok)' : 'var(--accent-primary)',
+                  blockSize: '6px',
+                  background: 'var(--bg-inset)',
+                  borderRadius: '999px',
+                  overflow: 'hidden',
                 }}
-              />
+              >
+                <div
+                  style={{
+                    inlineSize: `${String(pct)}%`,
+                    blockSize: '100%',
+                    background:
+                      option === answer.top ? 'var(--status-ok)' : 'var(--accent-primary)',
+                  }}
+                />
+              </div>
+              <span style={{ fontFamily: 'var(--font-mono)', textAlign: 'end' }}>{pct}%</span>
             </div>
-            <span style={{ fontFamily: 'var(--font-mono)', textAlign: 'end' }}>
-              {(prob * 100).toFixed(0)}%
-            </span>
-          </div>
-        ))}
+          );
+        })}
       </div>
     );
   }
@@ -136,8 +135,8 @@ export function DecisionModal() {
 
   const tierLadder =
     decision !== undefined
-      ? decision.escalatedFrom && decision.escalatedFrom.length > 0
-        ? [...decision.escalatedFrom, decision.provider].join(' → ')
+      ? decision.ladder && decision.ladder.length > 0
+        ? decision.ladder.join(' → ')
         : decision.provider
       : '';
 
@@ -167,7 +166,7 @@ export function DecisionModal() {
             Decision Inspector
           </h2>
           {decision !== undefined ? (
-            <span className={getProviderBadgeClass(decision.provider)}>{decision.provider}</span>
+            <span className={providerBadgeClass(decision.provider)}>{decision.provider}</span>
           ) : null}
         </div>
         <button
@@ -183,7 +182,10 @@ export function DecisionModal() {
         </button>
       </div>
 
-      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+      <div
+        className="panel-body"
+        style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}
+      >
         {inspectedDecisionId === null ? null : decision === undefined ? (
           <div
             style={{
@@ -281,7 +283,13 @@ export function DecisionModal() {
             ) : null}
 
             <section aria-label="Question answers">
-              <h3 style={{ margin: '0 0 0.45rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+              <h3
+                style={{
+                  margin: '0 0 0.45rem',
+                  fontSize: '0.84rem',
+                  color: 'var(--text-secondary)',
+                }}
+              >
                 Per-Question Probabilities
               </h3>
               {answerEntries.length === 0 ? (
@@ -310,7 +318,13 @@ export function DecisionModal() {
                             marginBlockEnd: '0.35rem',
                           }}
                         >
-                          <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.8rem' }}>
+                          <span
+                            style={{
+                              fontFamily: 'var(--font-mono)',
+                              fontWeight: 700,
+                              fontSize: '0.8rem',
+                            }}
+                          >
                             {questionId}
                           </span>
                           {isLow ? <span className="badge badge-warn">lowConfidence</span> : null}
@@ -325,7 +339,13 @@ export function DecisionModal() {
 
             {rulesBaselineEntries.length > 0 ? (
               <section aria-label="Rules baseline comparison">
-                <h3 style={{ margin: '0 0 0.45rem', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                <h3
+                  style={{
+                    margin: '0 0 0.45rem',
+                    fontSize: '0.84rem',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
                   Rules Baseline Comparison
                 </h3>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

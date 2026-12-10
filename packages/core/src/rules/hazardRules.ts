@@ -26,13 +26,7 @@ export function rulesDanger(input: RulesDangerInput): DangerLevel {
             : 4;
 
   const rain24hLevel =
-    input.rain24hMm < 64.5
-      ? 0
-      : input.rain24hMm < 115.6
-        ? 1
-        : input.rain24hMm < 204.5
-          ? 2
-          : 3;
+    input.rain24hMm < 64.5 ? 0 : input.rain24hMm < 115.6 ? 1 : input.rain24hMm < 204.5 ? 2 : 3;
 
   let riverLevel = 0;
   if (
@@ -44,9 +38,7 @@ export function rulesDanger(input: RulesDangerInput): DangerLevel {
   }
 
   const bump =
-    (input.kind === 'underpass' || input.kind === 'lowlying') && input.rainMmH >= 15
-      ? 1
-      : 0;
+    (input.kind === 'underpass' || input.kind === 'lowlying') && input.rainMmH >= 15 ? 1 : 0;
 
   const raw = Math.min(4, Math.max(rateLevel, rain24hLevel, riverLevel) + bump);
   return raw as DangerLevel;

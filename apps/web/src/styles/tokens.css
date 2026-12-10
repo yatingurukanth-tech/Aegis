@@ -380,6 +380,55 @@ dialog.aegis-dialog::backdrop {
   overscroll-behavior: contain;
 }
 
+/* Form controls & inset cards */
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.form-field > label {
+  font-size: 0.76rem;
+}
+
+.field-control {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.3rem 0.45rem;
+  font-family: inherit;
+  font-size: 0.82rem;
+}
+
+.subpanel-card {
+  padding: 0.75rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.log-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.55rem;
+  background: var(--bg-inset);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+}
+
+.log-row-btn {
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* Reduced motion support */
 @media (prefers-reduced-motion: reduce) {
   *,

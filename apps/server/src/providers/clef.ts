@@ -133,7 +133,9 @@ export function normalizeProviderAnswer(
         `Invalid choice answer for "${questionId}": ${parsed.error.message}`,
       );
     }
-    const probs = parsed.data.probabilities ?? { [parsed.data.choice]: parsed.data.confidence ?? 1 };
+    const probs = parsed.data.probabilities ?? {
+      [parsed.data.choice]: parsed.data.confidence ?? 1,
+    };
     const topProb = probs[parsed.data.choice];
     const confidence =
       parsed.data.confidence !== undefined
@@ -238,7 +240,11 @@ export class ClefClient {
 
   async run(req: ClefRunRequest): Promise<ClefRunResult> {
     if (!this.accountId || !this.apiToken) {
-      throw new ProviderError('disabled', req.model, 'Cloudflare Clef credentials are not configured');
+      throw new ProviderError(
+        'disabled',
+        req.model,
+        'Cloudflare Clef credentials are not configured',
+      );
     }
 
     const questionEntries = Object.entries(req.questions);

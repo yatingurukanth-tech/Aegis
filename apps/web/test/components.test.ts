@@ -3,9 +3,23 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
+import { DecisionModal } from '../src/components/DecisionModal.js';
+import { DispatchBoard } from '../src/components/DispatchBoard.js';
 import { HeaderBar } from '../src/components/HeaderBar.js';
+import { MapCanvas } from '../src/components/MapCanvas.js';
+import { TacticalSvgMap } from '../src/components/map/TacticalSvgMap.js';
+import {
+  computeVehicleMapPoints,
+  formatCampMapLabel,
+  formatDepotMapLabel,
+  formatVehicleCallsign,
+  formatZoneMapLabel,
+} from '../src/components/map/mapGeometry.js';
+import { OverrideDrawer } from '../src/components/OverrideDrawer.js';
+import { TimelinePanel } from '../src/components/TimelinePanel.js';
+import { WeatherCharts } from '../src/components/WeatherCharts.js';
 import { createMockEvents, createMockSnapshot } from '../src/lib/mockSse.js';
-import { normalizeWorldSnapshot } from '../src/lib/normalizeSnapshot.js';
+import { normalizeBudgetSnapshot, normalizeWorldSnapshot } from '../src/lib/normalizeSnapshot.js';
 import { useSwarmStore } from '../src/store/useSwarmStore.js';
 
 describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
@@ -79,9 +93,7 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
       resolution: 'approved',
     });
     expect(
-      useSwarmStore
-        .getState()
-        .snapshot?.overrides.find((o) => o.id === 'ovr-begumpet-1')?.status,
+      useSwarmStore.getState().snapshot?.overrides.find((o) => o.id === 'ovr-begumpet-1')?.status,
     ).toBe('approved');
 
     // Switch to live mode and verify demo-only commands are rejected
@@ -160,50 +172,46 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
     const mockFetch: typeof fetch = vi.fn(
       (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const url =
-          typeof input === 'string'
-            ? input
-            : input instanceof URL
-              ? input.toString()
-              : input.url;
+          typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
         calls.push(`${init?.method ?? 'GET'} ${url}`);
 
-      if (url === '/api/config') {
-        return Promise.resolve(
-          new Response(JSON.stringify({ mapProvider: 'leaflet', modes: ['demo', 'live'] }), {
-            status: 200,
-          }),
-        );
-      }
-      if (url === '/api/sessions' && init?.method === 'POST') {
-        sessionCount += 1;
-        const sid = `live-s${String(sessionCount)}`;
-        const snap = { ...createMockSnapshot('demo', 'cloudburst'), sessionId: sid };
-        return Promise.resolve(
-          new Response(JSON.stringify({ sessionId: sid, snapshot: snap }), { status: 201 }),
-        );
-      }
-      if (url === '/api/budget') {
-        return Promise.resolve(
-          new Response(JSON.stringify(createMockSnapshot('demo').budget), { status: 200 }),
-        );
-      }
-      if (url.endsWith('/stream')) {
-        const encoder = new TextEncoder();
-        const stream = new ReadableStream<Uint8Array>({
-          start(controller) {
-            controller.enqueue(encoder.encode(': heartbeat\n\n'));
-          },
-        });
-        return Promise.resolve(
-          new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
-        );
-      }
-      if (url.endsWith('/commands')) {
-        if (sessionCount === 1) {
-          return Promise.resolve(new Response('Not found', { status: 404 }));
+        if (url === '/api/config') {
+          return Promise.resolve(
+            new Response(JSON.stringify({ mapProvider: 'leaflet', modes: ['demo', 'live'] }), {
+              status: 200,
+            }),
+          );
         }
-        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
-      }
+        if (url === '/api/sessions' && init?.method === 'POST') {
+          sessionCount += 1;
+          const sid = `live-s${String(sessionCount)}`;
+          const snap = { ...createMockSnapshot('demo', 'cloudburst'), sessionId: sid };
+          return Promise.resolve(
+            new Response(JSON.stringify({ sessionId: sid, snapshot: snap }), { status: 201 }),
+          );
+        }
+        if (url === '/api/budget') {
+          return Promise.resolve(
+            new Response(JSON.stringify(createMockSnapshot('demo').budget), { status: 200 }),
+          );
+        }
+        if (url.endsWith('/stream')) {
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(encoder.encode(': heartbeat\n\n'));
+            },
+          });
+          return Promise.resolve(
+            new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+          );
+        }
+        if (url.endsWith('/commands')) {
+          if (sessionCount === 1) {
+            return Promise.resolve(new Response('Not found', { status: 404 }));
+          }
+          return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+        }
         return Promise.resolve(new Response('Not found', { status: 404 }));
       },
     );
@@ -302,5 +310,148 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
       globalThis.fetch = originalFetch;
       useSwarmStore.setState({ activeMobileTab: 'map' });
     }
+  });
+
+  it('renders accessible ARIA roles across MapCanvas, DispatchBoard, TimelinePanel, OverrideDrawer, DecisionModal, and WeatherCharts', () => {
+    const snap = createMockSnapshot('demo', 'cloudburst');
+    const decisionId = 'dec-test-ladder';
+    snap.decisions[decisionId] = {
+      id: decisionId,
+      purpose: 'sentinel',
+      provider: 'clef',
+      ladder: ['clef-flash', 'clef'],
+      stateHash: 'abc123def456',
+      answers: {
+        musi__closure: { type: 'noul', p: 0.85, confidence: 0.85 },
+        storm_phase: {
+          type: 'choice',
+          top: 'peak',
+          probs: { calm: 0.05, building: 0.15, peak: 0.75, receding: 0.05 },
+          confidence: 0.75,
+        },
+      },
+      lowConfidence: ['storm_phase'],
+      escalatedFrom: ['storm_phase'],
+      rulesBaseline: {
+        musi__closure: { type: 'noul', p: 0.8, confidence: 0.8 },
+      },
+      cached: false,
+      latencyMs: 42,
+      usage: { inputTokens: 250, neurons: 12 },
+      simTime: 1200,
+    };
+
+    useSwarmStore.setState({
+      mode: 'demo',
+      usingMock: true,
+      snapshot: snap,
+      events: createMockEvents('demo'),
+      budget: normalizeBudgetSnapshot(
+        { sessionDecisionsUsed: 7, sessionDecisionsCap: 400 },
+        snap.budget,
+      ),
+      sessionId: snap.sessionId,
+      role: 'observer',
+      overrideDrawerOpen: true,
+      inspectedDecisionId: decisionId,
+    });
+
+    expect(useSwarmStore.getState().budget.sessionCallsUsed).toBe(7);
+
+    const mapHtml = renderToStaticMarkup(createElement(MapCanvas));
+    expect(mapHtml).toContain('role="group"');
+    expect(mapHtml).not.toContain('<svg role="img"');
+    expect(mapHtml).toContain('Inspect map entity');
+
+    const svgHtml = renderToStaticMarkup(
+      createElement(TacticalSvgMap, {
+        viewBox: '0 0 1000 760',
+        zoom: 1,
+        pan: { x: 0, y: 0 },
+        onPanChange: () => {},
+        showCalmZones: false,
+        zones: snap.zones,
+        zoneStates: snap.zoneStates,
+        hazards: snap.hazards,
+        routes: snap.routes,
+        depots: snap.depots,
+        camps: snap.camps,
+        vehicles: snap.vehicles,
+        displayLocs: {},
+        selectedEntity: null,
+        onSelectEntity: () => {},
+      }),
+    );
+    expect(svgHtml).not.toContain('>LB Nagar Relief Camp<');
+    expect(svgHtml).toContain('>LB Nagar<');
+    expect(svgHtml).toContain('>Bolarum Hub<');
+
+    expect(formatDepotMapLabel('Central Depot (Bolarum)')).toBe('Bolarum Hub');
+    expect(formatDepotMapLabel('North Depot (Medchal)')).toBe('Medchal');
+    expect(formatCampMapLabel('LB Nagar Relief Camp')).toBe('LB Nagar');
+    expect(formatZoneMapLabel('Musi Puranapul Causeway')).toBe('Musi Puranapul');
+    expect(formatVehicleCallsign('veh-tanker-1')).toBe('T-1');
+    expect(formatVehicleCallsign('veh-gen-1')).toBe('G-1');
+
+    // Co-located parked vehicles fan out rather than overlapping pixel-for-pixel
+    const parkedPts = computeVehicleMapPoints(
+      [
+        {
+          id: 'veh-tanker-1',
+          type: 'tanker',
+          capacity: { water_l: 10000 },
+          homeDepotId: 'dep-central-bolarum',
+          state: 'idle',
+          loc: { lat: 17.47, lng: 78.51 },
+          progressM: 0,
+          cargo: {},
+        },
+        {
+          id: 'veh-gen-1',
+          type: 'generator',
+          capacity: { generators: 4 },
+          homeDepotId: 'dep-central-bolarum',
+          state: 'idle',
+          loc: { lat: 17.47, lng: 78.51 },
+          progressM: 0,
+          cargo: {},
+        },
+      ],
+      {},
+    );
+    const p1 = parkedPts.get('veh-tanker-1');
+    const p2 = parkedPts.get('veh-gen-1');
+    expect(p1 && p2 && (p1.x !== p2.x || p1.y !== p2.y)).toBe(true);
+
+    const dispatchHtml = renderToStaticMarkup(createElement(DispatchBoard));
+    expect(dispatchHtml).toContain('role="tablist"');
+    expect(dispatchHtml).toContain('role="tabpanel"');
+
+    const timelineHtml = renderToStaticMarkup(createElement(TimelinePanel));
+    expect(timelineHtml).toContain('aria-live="polite"');
+    expect(timelineHtml).toContain('role="tabpanel"');
+    expect(timelineHtml).toContain('aria-valuetext=');
+
+    const modalHtml = renderToStaticMarkup(createElement(DecisionModal));
+    expect(modalHtml).toContain('<dialog');
+    expect(modalHtml).toContain('aria-labelledby="decision-modal-title"');
+
+    const chartsHtml = renderToStaticMarkup(createElement(WeatherCharts));
+    expect(chartsHtml).toContain('Hydromet Telemetry');
+
+    // Note: React 19 SSR reads Zustand's getInitialState(); verify drawer/modal state transitions directly
+    useSwarmStore.getState().setOverrideDrawerOpen(true);
+    expect(useSwarmStore.getState().overrideDrawerOpen).toBe(true);
+    useSwarmStore.getState().inspectDecision(decisionId);
+    expect(useSwarmStore.getState().inspectedDecisionId).toBe(decisionId);
+
+    const drawerHtmlClosed = renderToStaticMarkup(createElement(OverrideDrawer));
+    expect(drawerHtmlClosed).toBe('');
+
+    useSwarmStore.setState({
+      overrideDrawerOpen: false,
+      inspectedDecisionId: null,
+      role: 'commander',
+    });
   });
 });

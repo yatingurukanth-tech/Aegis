@@ -1,13 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { useSwarmStore } from '../store/useSwarmStore.js';
 import type { AppMode, DecisionProvider } from '../types/contracts.js';
-import {
-  IconAlert,
-  IconCheck,
-  IconPause,
-  IconPlay,
-  IconShield,
-} from './Icons.js';
+import { IconAlert, IconCheck, IconPause, IconPlay, IconShield } from './Icons.js';
 
 export interface HeaderBarProps {
   mode: AppMode;
@@ -45,23 +39,16 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
   const isLive = mode === 'live';
   const running = snapshot?.running ?? false;
   const currentSpeed = snapshot?.speed ?? 1;
-  const pendingOverrides =
-    snapshot?.overrides.filter((o) => o.status === 'pending').length ?? 0;
+  const pendingOverrides = snapshot?.overrides.filter((o) => o.status === 'pending').length ?? 0;
 
   const remainingPct = Math.max(
     0,
     Math.round(
-      ((budget.cfNeuronsCap - budget.cfNeuronsUsed) /
-        Math.max(1, budget.cfNeuronsCap)) *
-        100,
+      ((budget.cfNeuronsCap - budget.cfNeuronsUsed) / Math.max(1, budget.cfNeuronsCap)) * 100,
     ),
   );
   const budgetBadgeClass =
-    remainingPct > 50
-      ? 'badge-ok'
-      : remainingPct >= 20
-        ? 'badge-watch'
-        : 'badge-crit';
+    remainingPct > 50 ? 'badge-ok' : remainingPct >= 20 ? 'badge-watch' : 'badge-crit';
 
   let connLabel = 'connecting';
   let connBadgeClass = 'badge-info';
@@ -179,36 +166,20 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
 
           {!isLive ? (
             <>
-              <label
+              <select
+                aria-label="Scenario"
+                value={scenarioId}
+                onChange={handleScenarioChange}
+                className="field-control"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
+                  minBlockSize: '26px',
+                  padding: '0.15rem 0.45rem',
                   fontSize: '0.78rem',
-                  color: 'var(--text-secondary)',
+                  fontWeight: 600,
                 }}
               >
-                <span>Scenario</span>
-                <select
-                  aria-label="Scenario"
-                  value={scenarioId}
-                  onChange={handleScenarioChange}
-                  style={{
-                    minBlockSize: '26px',
-                    padding: '0.15rem 0.45rem',
-                    fontFamily: 'inherit',
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    color: 'var(--text-primary)',
-                    background: 'var(--bg-elevated)',
-                    border: '1px solid var(--border-strong)',
-                    borderRadius: 'var(--radius-sm)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <option value="cloudburst">cloudburst</option>
-                </select>
-              </label>
+                <option value="cloudburst">Scenario: cloudburst</option>
+              </select>
 
               <div
                 role="group"
@@ -302,9 +273,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
             }}
           >
             <span>Overrides</span>
-            <span
-              className={`badge ${pendingOverrides > 0 ? 'badge-warn' : ''}`}
-            >
+            <span className={`badge ${pendingOverrides > 0 ? 'badge-warn' : ''}`}>
               {pendingOverrides}
             </span>
           </button>
@@ -335,7 +304,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
         </div>
       </div>
 
-      {/* Honest-Scope Banner & Provider Legend */}
+      {/* Honest-Scope Status Line & Provider Legend */}
       <div
         style={{
           display: 'flex',
@@ -343,19 +312,18 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '0.5rem',
-          paddingBlockStart: '0.4rem',
+          paddingBlockStart: '0.35rem',
           borderBlockStart: '1px solid var(--border-subtle)',
+          fontSize: '0.74rem',
         }}
       >
         <div
           role="note"
-          className="badge badge-info"
           style={{
-            whiteSpace: 'normal',
-            fontFamily: 'var(--font-sans)',
-            fontSize: '0.76rem',
-            fontWeight: 600,
-            padding: '0.25rem 0.6rem',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.35rem',
+            color: 'var(--text-secondary)',
           }}
         >
           <IconAlert size={13} />
@@ -377,19 +345,24 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
         >
           <span
             style={{
-              fontSize: '0.72rem',
+              fontSize: '0.7rem',
               fontWeight: 600,
               color: 'var(--text-muted)',
-              marginInlineEnd: '0.15rem',
+              marginInlineEnd: '0.1rem',
             }}
           >
-            Providers:
+            Decision tiers:
           </span>
           {PROVIDER_LEGEND.map((p) => (
             <span
               key={p.id}
               className={`badge ${p.badgeClass}`.trim()}
-              style={{ borderRadius: 'var(--radius-sm)', fontWeight: 500, opacity: 0.9 }}
+              style={{
+                borderRadius: 'var(--radius-sm)',
+                fontWeight: 500,
+                fontSize: '0.68rem',
+                padding: '0.1rem 0.35rem',
+              }}
             >
               {p.label}
             </span>

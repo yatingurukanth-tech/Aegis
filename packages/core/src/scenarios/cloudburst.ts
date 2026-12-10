@@ -115,9 +115,7 @@ export const CLOUDBURST_SCENARIO: ScenarioScript = {
         : Math.max(0, Number((baseRain * factor * jitter).toFixed(1)));
 
     const rainNext3hMm = Number((rainMmH * 1.85).toFixed(1));
-    const rain24hMm = Number(
-      (22 + Math.min(180, (simTimeS / 3600) * 125 * factor)).toFixed(1),
-    );
+    const rain24hMm = Number((22 + Math.min(180, (simTimeS / 3600) * 125 * factor)).toFixed(1));
     const windKph = Number((12 + rainMmH * 0.45).toFixed(1));
 
     return {

@@ -37,7 +37,11 @@ function loadEndpoints(filePath: string, fallback: Endpoint[]): Endpoint[] {
 function buildBaselineRoute(from: Endpoint, to: Endpoint) {
   const midLat = (from.loc.lat + to.loc.lat) / 2;
   const midLng = (from.loc.lng + to.loc.lng) / 2;
-  const points: LatLng[] = [from.loc, { lat: Number(midLat.toFixed(5)), lng: Number(midLng.toFixed(5)) }, to.loc];
+  const points: LatLng[] = [
+    from.loc,
+    { lat: Number(midLat.toFixed(5)), lng: Number(midLng.toFixed(5)) },
+    to.loc,
+  ];
   const straightM = haversineM(from.loc, to.loc);
   const distanceM = Math.round(straightM * 1.25);
   const durationS = Math.max(60, Math.round(distanceM / 8.333));

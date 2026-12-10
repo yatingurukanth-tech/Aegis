@@ -186,8 +186,7 @@ export class SentinelAgent implements Agent {
       const dangerAns = result.answers[`${zone.id}__danger`];
       const closureAns = result.answers[`${zone.id}__closure`];
 
-      const rawDanger =
-        dangerAns?.type === 'score' ? Math.round(dangerAns.level) : rLevel;
+      const rawDanger = dangerAns?.type === 'score' ? Math.round(dangerAns.level) : rLevel;
       const danger = Math.max(0, Math.min(4, rawDanger)) as DangerLevel;
       const closureP = closureAns?.type === 'noul' ? closureAns.p : rLevel >= 2 ? 0.8 : 0.2;
 
@@ -206,8 +205,7 @@ export class SentinelAgent implements Agent {
         rain3hMm: obs?.rainNext3hMm ?? 0,
         rain24hMm: obs?.rain24hMm ?? 0,
         windKph: obs?.windKph ?? 10,
-        dischargeRatio:
-          zone.kind === 'river' ? world.riverObs?.dischargeRatio : undefined,
+        dischargeRatio: zone.kind === 'river' ? world.riverObs?.dischargeRatio : undefined,
         danger,
         dangerProbs: dangerAns?.type === 'score' ? dangerAns.probs : undefined,
         closure: nextHyst.active,

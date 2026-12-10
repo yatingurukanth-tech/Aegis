@@ -5,7 +5,11 @@ import {
   createMockSnapshot,
   createMockTick,
 } from '../lib/mockSse.js';
-import { normalizeSituationBrief, normalizeWorldSnapshot } from '../lib/normalizeSnapshot.js';
+import {
+  normalizeBudgetSnapshot,
+  normalizeSituationBrief,
+  normalizeWorldSnapshot,
+} from '../lib/normalizeSnapshot.js';
 import { SseClient } from '../lib/sse.js';
 import { applyOfflineCommand } from './offlineCommands.js';
 import type {
@@ -221,11 +225,14 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
     });
   },
 
-  applyBudget: (budget) => {
-    set((state) => ({
-      budget,
-      snapshot: state.snapshot ? { ...state.snapshot, budget } : null,
-    }));
+  applyBudget: (rawBudget) => {
+    set((state) => {
+      const budget = normalizeBudgetSnapshot(rawBudget, state.budget);
+      return {
+        budget,
+        snapshot: state.snapshot ? { ...state.snapshot, budget } : null,
+      };
+    });
   },
 
   initSession: async (mode, scenarioIdArg) => {
@@ -419,10 +426,15 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
       }
       const body = (await res.json().catch(() => null)) as
         { snapshot?: WorldSnapshot } | WorldSnapshot | null;
-      const snapshot =
+      const nextSnapshot =
         body && typeof body === 'object' && 'snapshot' in body ? body.snapshot : body;
-      if (isCurrent() && snapshot && typeof snapshot === 'object' && 'sessionId' in snapshot) {
-        get().applySnapshot(snapshot);
+      if (
+        isCurrent() &&
+        nextSnapshot &&
+        typeof nextSnapshot === 'object' &&
+        'sessionId' in nextSnapshot
+      ) {
+        get().applySnapshot(nextSnapshot);
       }
     } catch (err) {
       if (isCurrent()) {

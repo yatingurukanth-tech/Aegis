@@ -27,7 +27,8 @@ describe('OpenMeteoClient', () => {
   it('parses 4-cell forecast and 2-station GloFAS flood ratio from probed fixtures', async () => {
     const fixture = loadOpenMeteoFixture();
     const fetchMock = vi.fn((input: Parameters<typeof fetch>[0]) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       if (url.includes('flood-api')) {
         return Promise.resolve(new Response(JSON.stringify(fixture.flood), { status: 200 }));
       }
@@ -151,13 +152,17 @@ describe('ClefClient', () => {
     expect(res.model).toBe('clef-flash');
     expect(res.usage.inputTokens).toBe(420);
     expect(res.answers.musi__closure).toEqual({ type: 'noul', p: 0.85, confidence: 0.85 });
-    expect(res.answers.storm_phase).toMatchObject({ type: 'choice', top: 'peak', confidence: 0.75 });
+    expect(res.answers.storm_phase).toMatchObject({
+      type: 'choice',
+      top: 'peak',
+      confidence: 0.75,
+    });
     expect(res.answers.musi__danger).toMatchObject({ type: 'score', level: 2.6, confidence: 0.7 });
   });
 
   it('maps 401/429/schema errors to ProviderError', async () => {
-    const authFailFetch = vi.fn(
-      () => Promise.resolve(new Response(JSON.stringify({ success: false }), { status: 401 })),
+    const authFailFetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ success: false }), { status: 401 })),
     ) as unknown as typeof fetch;
 
     const clientAuth = new ClefClient({
@@ -167,11 +172,18 @@ describe('ClefClient', () => {
     });
 
     await expect(
-      clientAuth.run({ model: 'clef-flash', state: {}, questions: { q: sampleQuestions.musi__closure } }),
-    ).rejects.toMatchObject({ code: 'auth', provider: 'clef-flash' } satisfies Partial<ProviderError>);
+      clientAuth.run({
+        model: 'clef-flash',
+        state: {},
+        questions: { q: sampleQuestions.musi__closure },
+      }),
+    ).rejects.toMatchObject({
+      code: 'auth',
+      provider: 'clef-flash',
+    } satisfies Partial<ProviderError>);
 
-    const schemaFailFetch = vi.fn(
-      () => Promise.resolve(new Response(JSON.stringify({ result: { bad: true } }), { status: 200 })),
+    const schemaFailFetch = vi.fn(() =>
+      Promise.resolve(new Response(JSON.stringify({ result: { bad: true } }), { status: 200 })),
     ) as unknown as typeof fetch;
 
     const clientSchema = new ClefClient({
@@ -181,7 +193,11 @@ describe('ClefClient', () => {
     });
 
     await expect(
-      clientSchema.run({ model: 'clef', state: {}, questions: { q: sampleQuestions.musi__closure } }),
+      clientSchema.run({
+        model: 'clef',
+        state: {},
+        questions: { q: sampleQuestions.musi__closure },
+      }),
     ).rejects.toMatchObject({ code: 'schema', provider: 'clef' } satisfies Partial<ProviderError>);
   });
 });

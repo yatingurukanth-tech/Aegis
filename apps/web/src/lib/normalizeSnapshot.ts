@@ -34,6 +34,42 @@ function decodePolyline(encoded: string): LatLng[] {
   return points;
 }
 
+export function normalizeBudgetSnapshot(
+  raw: unknown,
+  fallbackBudget: BudgetSnapshot,
+): BudgetSnapshot {
+  if (!raw || typeof raw !== 'object') {
+    return fallbackBudget;
+  }
+  const b = raw as Record<string, unknown>;
+  const num = (key: string, altKey: string | undefined, fallback: number): number => {
+    const primary = b[key];
+    if (typeof primary === 'number' && Number.isFinite(primary)) return primary;
+    if (altKey !== undefined) {
+      const secondary = b[altKey];
+      if (typeof secondary === 'number' && Number.isFinite(secondary)) return secondary;
+    }
+    return fallback;
+  };
+
+  return {
+    cfNeuronsUsed: num('cfNeuronsUsed', undefined, fallbackBudget.cfNeuronsUsed),
+    cfNeuronsCap: num('cfNeuronsCap', undefined, fallbackBudget.cfNeuronsCap),
+    geminiDecisionsUsed: num('geminiDecisionsUsed', undefined, fallbackBudget.geminiDecisionsUsed),
+    geminiDecisionsCap: num('geminiDecisionsCap', undefined, fallbackBudget.geminiDecisionsCap),
+    hydrogenCallsUsed: num('hydrogenCallsUsed', undefined, fallbackBudget.hydrogenCallsUsed),
+    hydrogenCallsCap: num('hydrogenCallsCap', undefined, fallbackBudget.hydrogenCallsCap),
+    mapsCallsUsed: num('mapsCallsUsed', undefined, fallbackBudget.mapsCallsUsed),
+    mapsCallsCap: num('mapsCallsCap', undefined, fallbackBudget.mapsCallsCap),
+    sessionCallsUsed: num(
+      'sessionCallsUsed',
+      'sessionDecisionsUsed',
+      fallbackBudget.sessionCallsUsed,
+    ),
+    sessionCallsCap: num('sessionCallsCap', 'sessionDecisionsCap', fallbackBudget.sessionCallsCap),
+  };
+}
+
 export function normalizeSituationBrief(
   rawBrief: unknown,
   fallbackSim: number,
@@ -41,16 +77,19 @@ export function normalizeSituationBrief(
   if (!rawBrief || typeof rawBrief !== 'object') {
     return null;
   }
-  const b = rawBrief as Record<string, unknown>;
+  const b = rawBrief as Partial<SituationBrief> & { generatedSim?: number };
   const generatedAtSim =
-    typeof b['generatedAtSim'] === 'number'
-      ? b['generatedAtSim']
-      : typeof b['generatedSim'] === 'number'
-        ? b['generatedSim']
+    typeof b.generatedAtSim === 'number'
+      ? b.generatedAtSim
+      : typeof b.generatedSim === 'number'
+        ? b.generatedSim
         : fallbackSim;
-  const source = b['source'] === 'gemini-4-hydrogen' ? 'gemini-4-hydrogen' : 'template';
+  const source = b.source === 'gemini-4-hydrogen' ? 'gemini-4-hydrogen' : 'template';
   return {
-    ...(b as unknown as SituationBrief),
+    headline: typeof b.headline === 'string' ? b.headline : '',
+    bullets: Array.isArray(b.bullets) ? b.bullets : [],
+    risks: Array.isArray(b.risks) ? b.risks : [],
+    nextActions: Array.isArray(b.nextActions) ? b.nextActions : [],
     generatedAtSim,
     source,
   };
@@ -86,7 +125,11 @@ export function normalizeWorldSnapshot(
       : [];
 
   let weatherCells: WeatherCellObs[] = [];
-  if (rec['weatherObs'] && typeof rec['weatherObs'] === 'object' && !Array.isArray(rec['weatherObs'])) {
+  if (
+    rec['weatherObs'] &&
+    typeof rec['weatherObs'] === 'object' &&
+    !Array.isArray(rec['weatherObs'])
+  ) {
     const obsMap = rec['weatherObs'] as Record<string, Record<string, unknown>>;
     const metaList = Array.isArray(rec['weatherCells'])
       ? (rec['weatherCells'] as Array<Record<string, unknown>>)
@@ -99,8 +142,7 @@ export function normalizeWorldSnapshot(
     }
     weatherCells = Object.entries(obsMap).map(([cellId, obs]) => {
       const meta = metaById.get(cellId);
-      const loc =
-        (meta?.['loc'] as WeatherCellObs['loc'] | undefined) ??
+      const loc = (meta?.['loc'] as WeatherCellObs['loc'] | undefined) ??
         (obs['loc'] as WeatherCellObs['loc'] | undefined) ?? { lat: 17.385, lng: 78.4867 };
       const hourlyRainMm = Array.isArray(obs['hourlyRainMm'])
         ? (obs['hourlyRainMm'] as number[])
@@ -142,10 +184,7 @@ export function normalizeWorldSnapshot(
     };
   });
 
-  const budget =
-    rec['budget'] && typeof rec['budget'] === 'object'
-      ? (rec['budget'] as BudgetSnapshot)
-      : fallbackBudget;
+  const budget = normalizeBudgetSnapshot(rec['budget'], fallbackBudget);
 
   let riverObs: RiverObs | null = (rec['riverObs'] as RiverObs | null | undefined) ?? null;
   if (riverObs && typeof riverObs === 'object') {
@@ -156,7 +195,9 @@ export function normalizeWorldSnapshot(
           ? rRec['baselineMedianM3s']
           : 18.5;
       const dailyRatios = (rRec['dailySeries'] as Array<Record<string, unknown>>).map((d) =>
-        typeof d['dischargeM3s'] === 'number' ? Number((d['dischargeM3s'] / baseline).toFixed(2)) : 0,
+        typeof d['dischargeM3s'] === 'number'
+          ? Number((d['dischargeM3s'] / baseline).toFixed(2))
+          : 0,
       );
       riverObs = {
         ...riverObs,

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useId, useState, type KeyboardEvent } from 'react';
+import { formatSimTime } from '../lib/formatters.js';
 import { useSwarmStore } from '../store/useSwarmStore.js';
 import type { AgentEvent, AgentId } from '../types/contracts.js';
 import { IconAlert, IconCheck, IconShield } from './Icons.js';
@@ -13,12 +14,6 @@ const AGENT_FILTERS: ReadonlyArray<{ id: AgentFilter; label: string }> = [
   { id: 'navigator', label: 'Navigator' },
   { id: 'commander', label: 'Commander' },
 ];
-
-function formatSimTime(simTime: number): string {
-  const mins = Math.floor(simTime / 60);
-  const secs = Math.floor(simTime % 60);
-  return `T+${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
 
 function getAgentBadgeClass(agent: AgentId): string {
   switch (agent) {
@@ -55,6 +50,23 @@ export function TimelinePanel() {
   const [agentFilter, setAgentFilter] = useState<AgentFilter>('all');
   const [rainMmH, setRainMmH] = useState<number>(35);
   const [selectedZoneId, setSelectedZoneId] = useState<string>('');
+  const baseId = useId();
+
+  const handleViewTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, current: TimelineView) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const next: TimelineView =
+        e.key === 'Home'
+          ? 'timeline'
+          : e.key === 'End'
+            ? 'handoffs'
+            : current === 'timeline'
+              ? 'handoffs'
+              : 'timeline';
+      setActiveView(next);
+      document.getElementById(`${baseId}-tab-${next}`)?.focus();
+    }
+  };
 
   const zones = snapshot?.zones ?? [];
   const effectiveZoneId = zones.some((z) => z.id === selectedZoneId)
@@ -77,25 +89,41 @@ export function TimelinePanel() {
       <div className="panel-header" style={{ flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
           <h2 className="panel-title">Operations Log</h2>
-          <div role="tablist" aria-label="Timeline views" style={{ display: 'flex', gap: '0.35rem' }}>
+          <div
+            role="tablist"
+            aria-label="Timeline views"
+            style={{ display: 'flex', gap: '0.35rem' }}
+          >
             <button
+              id={`${baseId}-tab-timeline`}
               type="button"
               role="tab"
               aria-selected={activeView === 'timeline'}
+              aria-controls={`${baseId}-panel-timeline`}
+              tabIndex={activeView === 'timeline' ? 0 : -1}
               className={`btn btn-sm ${activeView === 'timeline' ? 'btn-primary' : ''}`}
               onClick={() => {
                 setActiveView('timeline');
+              }}
+              onKeyDown={(e) => {
+                handleViewTabKeyDown(e, 'timeline');
               }}
             >
               Event Timeline ({String(events.length)})
             </button>
             <button
+              id={`${baseId}-tab-handoffs`}
               type="button"
               role="tab"
               aria-selected={activeView === 'handoffs'}
+              aria-controls={`${baseId}-panel-handoffs`}
+              tabIndex={activeView === 'handoffs' ? 0 : -1}
               className={`btn btn-sm ${activeView === 'handoffs' ? 'btn-primary' : ''}`}
               onClick={() => {
                 setActiveView('handoffs');
+              }}
+              onKeyDown={(e) => {
+                handleViewTabKeyDown(e, 'handoffs');
               }}
             >
               Handoff Ledger ({String(handoffEvents.length)})
@@ -131,6 +159,7 @@ export function TimelinePanel() {
                 max={80}
                 step={1}
                 value={rainMmH}
+                aria-valuetext={`${String(rainMmH)} mm per hour`}
                 onChange={(e) => {
                   const nextRain = Number(e.target.value);
                   setRainMmH(nextRain);
@@ -231,7 +260,11 @@ export function TimelinePanel() {
 
       <div className="panel-body" style={{ maxBlockSize: '230px' }}>
         {activeView === 'timeline' ? (
-          <div>
+          <div
+            id={`${baseId}-panel-timeline`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-timeline`}
+          >
             <div
               role="group"
               aria-label="Filter events by agent"
@@ -314,9 +347,7 @@ export function TimelinePanel() {
                       >
                         {evt.summary}
                       </span>
-                      {hasDecision ? (
-                        <span className="badge badge-info">Inspect</span>
-                      ) : null}
+                      {hasDecision ? <span className="badge badge-info">Inspect</span> : null}
                     </>
                   );
 
@@ -328,45 +359,12 @@ export function TimelinePanel() {
                           onClick={() => {
                             inspectDecision(decisionId);
                           }}
-                          style={{
-                            width: '100%',
-                            maxWidth: '100%',
-                            minWidth: 0,
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.35rem 0.55rem',
-                            background: 'var(--bg-inset)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
-                            color: 'inherit',
-                            fontFamily: 'inherit',
-                            fontSize: '0.8rem',
-                            cursor: 'pointer',
-                          }}
+                          className="log-row log-row-btn"
                         >
                           {rowContent}
                         </button>
                       ) : (
-                        <div
-                          style={{
-                            width: '100%',
-                            maxWidth: '100%',
-                            minWidth: 0,
-                            display: 'flex',
-                            flexWrap: 'wrap',
-                            alignItems: 'center',
-                            gap: '0.4rem',
-                            padding: '0.35rem 0.55rem',
-                            background: 'var(--bg-inset)',
-                            border: '1px solid var(--border-subtle)',
-                            borderRadius: 'var(--radius-sm)',
-                            fontSize: '0.8rem',
-                          }}
-                        >
-                          {rowContent}
-                        </div>
+                        <div className="log-row">{rowContent}</div>
                       )}
                     </li>
                   );
@@ -375,57 +373,56 @@ export function TimelinePanel() {
             </ol>
           </div>
         ) : (
-          <ol
-            aria-label="Agent handoff ledger"
-            style={{
-              listStyle: 'none',
-              margin: 0,
-              padding: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.4rem',
-            }}
+          <div
+            id={`${baseId}-panel-handoffs`}
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-handoffs`}
           >
-            {handoffEvents.length === 0 ? (
-              <li style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
-                No agent handoffs recorded yet.
-              </li>
-            ) : (
-              handoffEvents.map((evt) => {
-                const handoff = parseHandoff(evt);
-                return (
-                  <li
-                    key={evt.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.6rem',
-                      padding: '0.4rem 0.6rem',
-                      background: 'var(--bg-inset)',
-                      border: '1px solid var(--border-subtle)',
-                      borderRadius: 'var(--radius-sm)',
-                      fontSize: '0.8rem',
-                      flexWrap: 'wrap',
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.74rem',
-                        color: 'var(--text-muted)',
-                      }}
+            <ol
+              aria-label="Agent handoff ledger"
+              style={{
+                listStyle: 'none',
+                margin: 0,
+                padding: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.4rem',
+              }}
+            >
+              {handoffEvents.length === 0 ? (
+                <li style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                  No agent handoffs recorded yet.
+                </li>
+              ) : (
+                handoffEvents.map((evt) => {
+                  const handoff = parseHandoff(evt);
+                  return (
+                    <li
+                      key={evt.id}
+                      className="log-row"
+                      style={{ gap: '0.6rem', padding: '0.4rem 0.6rem' }}
                     >
-                      {formatSimTime(evt.simTime)}
-                    </span>
-                    <span className="badge badge-info">
-                      {handoff.from} &rarr; {handoff.to}
-                    </span>
-                    <span style={{ color: 'var(--text-primary)', flex: 1 }}>{handoff.reason}</span>
-                  </li>
-                );
-              })
-            )}
-          </ol>
+                      <span
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontSize: '0.74rem',
+                          color: 'var(--text-muted)',
+                        }}
+                      >
+                        {formatSimTime(evt.simTime)}
+                      </span>
+                      <span className="badge badge-info">
+                        {handoff.from} &rarr; {handoff.to}
+                      </span>
+                      <span style={{ color: 'var(--text-primary)', flex: 1 }}>
+                        {handoff.reason}
+                      </span>
+                    </li>
+                  );
+                })
+              )}
+            </ol>
+          </div>
         )}
       </div>
     </section>

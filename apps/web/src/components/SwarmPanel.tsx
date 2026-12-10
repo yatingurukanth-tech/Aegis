@@ -1,12 +1,7 @@
 import type { ReactElement } from 'react';
+import { clampPct, formatSimTime, providerBadgeClass } from '../lib/formatters.js';
 import { useSwarmStore } from '../store/useSwarmStore.js';
-import type {
-  AgentEvent,
-  AgentId,
-  Answer,
-  DecisionProvider,
-  DecisionRecord,
-} from '../types/contracts.js';
+import type { AgentEvent, AgentId, Answer, DecisionRecord } from '../types/contracts.js';
 import { IconAlert, IconCheck, IconPause, IconShield } from './Icons.js';
 
 interface AgentMeta {
@@ -47,13 +42,6 @@ interface StatusInfo {
 interface ProbabilitySummary {
   label: string;
   pct: number;
-}
-
-function formatSimTime(simTime: number): string {
-  const totalSec = Math.max(0, Math.floor(simTime));
-  const mins = Math.floor(totalSec / 60);
-  const secs = totalSec % 60;
-  return `T+${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
 function getLatestAgentEvent(
@@ -113,25 +101,6 @@ function deriveAgentStatus(
   };
 }
 
-function providerBadgeClass(provider: DecisionProvider): string {
-  switch (provider) {
-    case 'clef-flash':
-      return 'badge badge-ok';
-    case 'clef':
-    case 'gemini-decision-1':
-      return 'badge badge-info';
-    case 'rules':
-      return 'badge badge-watch';
-    case 'recorded':
-    case 'cached':
-      return 'badge';
-  }
-}
-
-function clampPct(value: number): number {
-  return Math.round(Math.max(0, Math.min(1, value)) * 100);
-}
-
 function extractAnswerSummary(questionKey: string, answer: Answer): ProbabilitySummary {
   const cleanKey = questionKey.replace(/__/g, ' · ');
 
@@ -169,7 +138,9 @@ function extractAnswerSummary(questionKey: string, answer: Answer): ProbabilityS
   }
 }
 
-function getLatestProbabilitySummary(decision: DecisionRecord | undefined): ProbabilitySummary | null {
+function getLatestProbabilitySummary(
+  decision: DecisionRecord | undefined,
+): ProbabilitySummary | null {
   if (decision === undefined) return null;
   const entries = Object.entries(decision.answers);
   const lastEntry = entries[entries.length - 1];

@@ -23,7 +23,12 @@ export function createServerRoutingPort(routing: RoutingService): RoutingPort {
   const toPlan = (
     fromId: string,
     toId: string,
-    candidate: { polyline: string; distanceM: number; durationS: number; source: RoutePlan['source'] },
+    candidate: {
+      polyline: string;
+      distanceM: number;
+      durationS: number;
+      source: RoutePlan['source'];
+    },
     variant: RoutePlan['variant'],
     hazardsHit: string[],
     vehicleId?: string,
@@ -161,6 +166,8 @@ export function createServerBriefPort(hydrogen: HydrogenClient, sessionId: strin
       order: PurchaseOrder;
       request: ReliefRequest;
       provider: string;
+      campName?: string;
+      hazardExposure?: 'none' | 'low' | 'high';
     }): Promise<string> {
       const lines: PoRationaleLine[] = params.order.lines.map((line) => ({
         depotId: line.depotId,
@@ -171,11 +178,11 @@ export function createServerBriefPort(hydrogen: HydrogenClient, sessionId: strin
       const res = await hydrogen.writePoRationale(
         {
           requestId: params.request.id,
-          campName: params.request.campId,
+          campName: params.campName ?? params.request.campId,
           priority: params.request.priority,
           lines,
           shortfallCount: Object.keys(params.order.shortfall).length,
-          hazardExposure: 'checked',
+          hazardExposure: params.hazardExposure ?? 'none',
           etaMin: Math.max(1, Math.round(params.order.etaMin ?? 15)),
         },
         { sessionId },

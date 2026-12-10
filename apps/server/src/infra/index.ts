@@ -46,3 +46,5 @@ export {
   type FetchJsonOptions,
   type FetchJsonResult,
 } from './fetch.js';
+
+export { resolveDataFilePath } from './paths.js';
