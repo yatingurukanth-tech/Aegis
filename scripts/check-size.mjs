@@ -38,6 +38,12 @@ function getCandidateFiles() {
   return [...set];
 }
 
+function getGitCommonDir() {
+  return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], {
+    encoding: 'utf8',
+  }).trim();
+}
+
 function formatMb(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
@@ -65,7 +71,7 @@ function main() {
     }
   }
 
-  const gitBytes = getDirSize('.git');
+  const gitBytes = getDirSize(getGitCommonDir());
 
   if (trackedBytes > MAX_TRACKED_BYTES) {
     errors.push(`Tracked/candidate files exceed 5 MB limit: ${formatMb(trackedBytes)}`);

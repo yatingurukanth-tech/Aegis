@@ -24,7 +24,11 @@
     "check:size": "node scripts/check-size.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "verify:submission": "node scripts/verify-submission.mjs",
-    "agent:push": "node scripts/agent-push.mjs"
+    "agent:push": "node scripts/agent-push.mjs",
+    "wt:setup": "node scripts/worktree.mjs setup",
+    "wt:sync": "node scripts/worktree.mjs sync",
+    "wt:status": "node scripts/worktree.mjs status",
+    "wt:clean": "node scripts/worktree.mjs clean"
   },
   "devDependencies": {
     "@eslint/js": "^9.22.0",

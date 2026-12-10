@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 /**
- * Mutex-locked, directory-scoped git commit & fast push helper for parallel subagents.
+ * Mutex-locked, directory-scoped git commit & fast push helper for parallel subagents & worktrees.
+ * Works identically from the primary `main` worktree AND from any detached linked worktree (`../hackathon-wt/*`).
+ *
  * Guarantees:
- *   1. Single-branch compliance (`main` only)
- *   2. Zero `.git/index.lock` races across concurrent subagents
+ *   1. Single-branch compliance (`main` only on origin; linked worktrees run detached off `main`)
+ *   2. Zero `.git/index.lock` races across concurrent chats/worktrees via `<gitCommonDir>/aegis-git.lock`
  *   3. Strict directory boundary enforcement (never stages another agent's uncommitted files)
  *   4. Automated verification + secret scan before every commit and push
  */
@@ -36,7 +38,6 @@ const AGENT_OWNERSHIP = {
   all: ['.'],
 };
 
-const LOCK_PATH = path.join('.git', 'aegis-git.lock');
 const LOCK_TIMEOUT_MS = 90_000;
 const STALE_LOCK_MS = 120_000;
 const POLL_MS = 120;
@@ -75,20 +76,48 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function acquireLock() {
+function runGit(args, inherit = false, extraEnv = undefined) {
+  const env = extraEnv ? { ...process.env, ...extraEnv } : process.env;
+  if (inherit) {
+    const res = spawnSync('git', args, { stdio: 'inherit', env });
+    if (res.status !== 0) {
+      throw new Error(`git ${args.join(' ')} failed with exit ${res.status ?? 1}`);
+    }
+    return '';
+  }
+  return execFileSync('git', args, { encoding: 'utf8', env });
+}
+
+function getWorktreeContext() {
+  const gitCommonDir = path.resolve(
+    runGit(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim(),
+  );
+  const gitDir = path.resolve(runGit(['rev-parse', '--path-format=absolute', '--git-dir']).trim());
+  const mainRoot = path.dirname(gitCommonDir);
+  const isLinkedWorktree = gitCommonDir !== gitDir;
+  return {
+    gitCommonDir,
+    gitDir,
+    mainRoot,
+    isLinkedWorktree,
+    lockPath: path.join(gitCommonDir, 'aegis-git.lock'),
+  };
+}
+
+async function acquireLock(lockPath) {
   const deadline = Date.now() + LOCK_TIMEOUT_MS;
   while (Date.now() < deadline) {
     try {
-      const fd = fs.openSync(LOCK_PATH, 'wx');
+      const fd = fs.openSync(lockPath, 'wx');
       fs.writeFileSync(fd, JSON.stringify({ pid: process.pid, createdAt: Date.now() }));
       fs.closeSync(fd);
       return;
     } catch (err) {
       if (err && typeof err === 'object' && 'code' in err && err.code === 'EEXIST') {
         try {
-          const stat = fs.statSync(LOCK_PATH);
+          const stat = fs.statSync(lockPath);
           if (Date.now() - stat.mtimeMs > STALE_LOCK_MS) {
-            fs.unlinkSync(LOCK_PATH);
+            fs.unlinkSync(lockPath);
             continue;
           }
         } catch {
@@ -100,29 +129,17 @@ async function acquireLock() {
       throw err;
     }
   }
-  throw new Error(`Timed out waiting for git mutex lock at ${LOCK_PATH}`);
+  throw new Error(`Timed out waiting for git mutex lock at ${lockPath}`);
 }
 
-function releaseLock() {
+function releaseLock(lockPath) {
   try {
-    if (fs.existsSync(LOCK_PATH)) {
-      fs.unlinkSync(LOCK_PATH);
+    if (fs.existsSync(lockPath)) {
+      fs.unlinkSync(lockPath);
     }
   } catch {
     // Best-effort cleanup
   }
-}
-
-function runGit(args, inherit = false, extraEnv = undefined) {
-  const env = extraEnv ? { ...process.env, ...extraEnv } : process.env;
-  if (inherit) {
-    const res = spawnSync('git', args, { stdio: 'inherit', env });
-    if (res.status !== 0) {
-      throw new Error(`git ${args.join(' ')} failed with exit ${res.status ?? 1}`);
-    }
-    return '';
-  }
-  return execFileSync('git', args, { encoding: 'utf8', env });
 }
 
 function runShellCommand(cmd, args) {
@@ -196,6 +213,61 @@ function hasOriginRemote() {
   }
 }
 
+function checkBranchState(isLinkedWorktree) {
+  let branch = '';
+  let detached = false;
+  try {
+    branch = runGit(['symbolic-ref', '--short', 'HEAD']).trim();
+  } catch {
+    detached = true;
+    branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
+  }
+
+  if (isLinkedWorktree) {
+    if (!detached && branch !== 'main') {
+      throw new Error(
+        `Single-branch rule: linked worktrees must run detached off main (found branch "${branch}")`,
+      );
+    }
+    return;
+  }
+
+  if (branch !== 'main') {
+    throw new Error(`Single-branch rule: expected branch "main", found "${branch}"`);
+  }
+}
+
+function syncLinkedWorktreeOntoMain(mainRoot) {
+  // Rebase our new commit(s) cleanly onto local main before fast-forwarding main & pushing.
+  try {
+    runGit(['rebase', '--autostash', 'main'], true);
+  } catch (err) {
+    try {
+      runGit(['rebase', '--abort']);
+    } catch {
+      // ignore if rebase already stopped
+    }
+    throw err;
+  }
+
+  const headSha = runGit(['rev-parse', 'HEAD']).trim();
+  const mainDirty = runGit([
+    '-C',
+    mainRoot,
+    'status',
+    '--porcelain',
+    '--untracked-files=no',
+  ]).trim();
+  if (mainDirty.length === 0) {
+    runGit(['-C', mainRoot, 'merge', '--ff-only', headSha], true);
+  } else {
+    process.stderr.write(
+      `[agent-push] WARN: main worktree (${mainRoot}) has uncommitted changes; skipping local main ff-merge.\n`,
+    );
+  }
+  return headSha;
+}
+
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.agent || !opts.msg) {
@@ -205,17 +277,10 @@ async function main() {
     process.exit(1);
   }
 
-  await acquireLock();
+  const ctx = getWorktreeContext();
+  await acquireLock(ctx.lockPath);
   try {
-    let branch = '';
-    try {
-      branch = runGit(['symbolic-ref', '--short', 'HEAD']).trim();
-    } catch {
-      branch = runGit(['rev-parse', '--abbrev-ref', 'HEAD']).trim();
-    }
-    if (branch !== 'main') {
-      throw new Error(`Single-branch rule: expected branch "main", found "${branch}"`);
-    }
+    checkBranchState(ctx.isLinkedWorktree);
 
     const scopePaths = existingScopePaths(opts.agent);
     if (scopePaths.length === 0) {
@@ -239,7 +304,7 @@ async function main() {
 
     if (opts.dryRun) {
       process.stdout.write(
-        `[agent-push:dry-run] Would stage (${scopePaths.join(', ')}) and commit "${commitMsg}"\n`,
+        `[agent-push:dry-run] Would stage (${scopePaths.join(', ')}) and commit "${commitMsg}" (${ctx.isLinkedWorktree ? 'linked worktree -> main' : 'main'})\n`,
       );
       return;
     }
@@ -254,6 +319,12 @@ async function main() {
 
     runGit(['commit', '-m', commitMsg], true);
 
+    let pushRef = 'main';
+    if (ctx.isLinkedWorktree) {
+      syncLinkedWorktreeOntoMain(ctx.mainRoot);
+      pushRef = 'HEAD:refs/heads/main';
+    }
+
     if (opts.noPush) {
       process.stdout.write(`[agent-push] Committed locally on main (--no-push).\n`);
       return;
@@ -266,13 +337,13 @@ async function main() {
       return;
     }
 
-    runGit(['push', '-u', 'origin', 'main'], true, {
+    runGit(['push', '-u', 'origin', pushRef], true, {
       GIT_TERMINAL_PROMPT: '0',
       GCM_INTERACTIVE: 'never',
     });
     process.stdout.write(`[agent-push] Pushed ${commitMsg} to origin/main.\n`);
   } finally {
-    releaseLock();
+    releaseLock(ctx.lockPath);
   }
 }
 

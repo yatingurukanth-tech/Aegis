@@ -1,26 +1,109 @@
 # AEGIS SWARM
 
-**Autonomous Emergency Response & Supply Chain Logistics Swarm** for Hyderabad flood response (PromptWars × NIAT_KKH).
+**Autonomous Emergency Response & Supply Chain Logistics Swarm** for Hyderabad flash-flood response (PromptWars × NIAT_KKH).
 
-## Architecture Overview
+AEGIS SWARM addresses the _Autonomous Emergency Response & Supply Chain Logistics Swarm_ challenge: during a severe Hyderabad monsoon event, four specialized AI agents coordinate end-to-end disaster logistics—detecting dynamic road closures across Musi River corridors and underpasses, splitting relief purchase orders when depot stock runs short, rerouting supply convoys around active flood hazards, and escalating uncertain or high-stakes calls to a human-in-the-loop Override Queue.
 
-Four specialized AI agents coordinate over an event-sourced mission control platform powered by **Cloudflare Workers AI (`clef-flash` / `clef`)** for calibrated probabilistic decisions (`score`, `choice`, `noul`), **Google Gemini** (`gemini-decision-1` fallback + `gemini-4-hydrogen` situation briefs), **Google Cloud Run**, **Google Maps / Routes API** (with Leaflet + OpenStreetMap fallback), **Firebase Firestore**, and **Open-Meteo** live rainfall + GloFAS river discharge.
+---
 
-- **`/demo`** — Deterministic scripted Hyderabad monsoon (`cloudburst`) scenario
-- **`/live`** — Live Hyderabad weather & GloFAS river telemetry (with simulated fleet & depot stock)
+## Live Modes & Deep Links
 
-> **Honest Scope:** Weather and river discharge in `/live`, maps, routes, and AI decisions are real. Fleet GPS, depot stock, relief requests, and the `/demo` storm are simulated; flood zones are illustrative.
+Both modes are served from a single Cloud Run deployment (no login wall). Root `/` redirects to `/demo`.
 
-## Workspace Layout
+- **[Demo Mode (`/demo`)](/demo)** — Deterministic seeded `cloudburst` scenario (60 sim-minutes ≈ 3 real minutes at `1×`; supports `1×`, `2×`, and `4×` clock speeds). Includes interactive rain slider, manual hazard injection/clearing, pause/reset, and a scripted borderline underpass event that triggers the Human Override Queue.
+- **[Live Telemetry Mode (`/live`)](/live)** — Real-time Hyderabad weather and GloFAS river discharge from Open-Meteo (server-cached, `1×` real-time clock). Runs in readiness drill mode: hazards activate only if real thresholds are exceeded, and operators can submit relief requests and resolve overrides against simulated fleet and depot stock.
 
-- `packages/core` (`@aegis/core`) — Pure TypeScript domain schemas, geo math, inventory ledger, vehicle motion, hazard rules, scenarios, and agent logic (zero IO)
-- `apps/server` (`@aegis/server`) — Hono API, SSE stream, Open-Meteo/Clef/Gemini/Routing providers, SessionManager, Firestore persistence
-- `apps/web` (`@aegis/web`) — React + Vite + Zustand mission control UI
-- `data/` — Seed zones, depots, camps, fleet, weather cells, baked routes, and recorded Clef fixtures (< 300 KB each)
-- `scripts/` — Probes, route baking, Clef evaluation/recording, repo hygiene, and parallel subagent git push helper
-- `docs/plan/` — Project Bible, Clef Decision Spec, 50-phase execution plan, and submission playbook
+| Capability           | `/demo`                                               | `/live`                                                                         |
+| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Weather & River**  | Scripted `cloudburst` storm (seeded, deterministic)   | Real Open-Meteo forecast (10 min cache) + GloFAS river discharge (60 min cache) |
+| **Simulation Clock** | `1 real s = 20 sim s` (`1×`, `2×`, `4×`)              | Real-time (`1×`)                                                                |
+| **Hazards**          | Scenario script + manual injection/clear              | Activated only when real thresholds are exceeded                                |
+| **Fleet & Stock**    | Simulated                                             | Simulated (labelled in UI)                                                      |
+| **Operator Actions** | Rain slider, inject/clear hazard, pause, speed, reset | Create relief request, resolve overrides                                        |
 
-## Quick Start
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  UI[React Mission Control] -->|REST + SSE| API
+  subgraph CloudRun[Cloud Run: aegis-swarm]
+    API[Hono API + SSE] --> SM[SessionManager]
+    SM --> BUS[MessageBus]
+    BUS --- S[Sentinel] & B[Broker] & N[Navigator] & C[Commander]
+    S & B & N & C --> DE[Decision Engine]
+    DE --> CF[(clef-flash / clef)]
+    DE --> GD[(gemini-decision-1)]
+    DE --> RU[rules fallback]
+    B & C --> HY[(gemini-4-hydrogen)]
+    N --> RT[Routing Service]
+    RT --> BK[(baked routes JSON)]
+    RT --> GR[(Google Routes API)]
+    RT --> OS[(OSRM / baseline)]
+    S --> WX[Open-Meteo Cache] --> OM[(Open-Meteo API)]
+    SM --> FS[(Cloud Firestore)]
+  end
+  UI --> MAP[Google Maps JS / Leaflet Fallback]
+```
+
+---
+
+## 4-Agent Swarm & Clef Decision Ladder
+
+### Specialized Agents (Deterministic vs. Probabilistic Split)
+
+Deterministic math never crosses into LLM prompts, and Clef never mutates world state directly—agents validate every returned choice against hard feasibility constraints before applying state transitions:
+
+| Agent                         | Deterministic Logic (Code in `packages/core`)                                            | Probabilistic Judgment (Clef `score` / `choice` / `noul`)                            | Emitted Events                                                           |
+| ----------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| **Weather & Hazard Sentinel** | Rule baseline levels, hysteresis (2 consecutive evaluations to clear), polygon inflation | Per-zone `danger` (`score` 0–4), `closure` (`noul`), global `storm_phase` (`choice`) | `weather.updated`, `hazard.activated`, `hazard.cleared`                  |
+| **Supply & Inventory Broker** | Depot stock ledger, feasible candidate plan generation, hard constraint filtering        | `plan_choice` (`choice`), `urgency` (`score`) + `gemini-4-hydrogen` PO rationale     | `order.planned`                                                          |
+| **Safe-Route Navigator**      | Polyline ∩ inflated-hazard geometry, bypass waypoint search, hold logic                  | `detour_choice` (`choice`), `detour_stays_safe` (`noul`)                             | `route.blocked`, `route.replanned`, `vehicle.held`                       |
+| **Dispatch Commander**        | Vehicle assignment cost, KPI rollup, Override Queue management                           | `release` (`choice`), `priority` (`score`), `needs_human` (`noul`)                   | `vehicle.assigned`, `dispatch.released`, `override.*`, `brief.generated` |
+
+Cross-agent handoffs emit `agent.handoff` events to the **Handoff Ledger** in Mission Control.
+
+### Clef 4-Tier Decision Ladder & Fail-Safe Policy
+
+Every agent judgment routes through `decide()` in the Decision Engine with state normalization, SHA-256 caching, and budget governance (`CLEF_DAILY_NEURON_CAP=8000`, `SESSION_DECISION_CAP=400`):
+
+1. **Tier 1 — `clef-flash` (`@cf/cloudflare/clef-flash`)**: Handles all routine `score`, `choice`, and `noul` questions (2.5 s timeout).
+2. **Tier 2 — `clef` (`@cf/cloudflare/clef`)**: Escalates any question with `confidence < 0.70` (or `|score - rulesLevel| ≥ 2` disagreement), and handles `highStakes: true` calls directly—such as releasing a convoy into a corridor with danger ≥ 2 (4 s timeout).
+3. **Tier 3 — `gemini-decision-1`**: Automatic fallback if Cloudflare Workers AI errors, times out, or hits daily neuron caps (3 s timeout).
+4. **Tier 4 — `rules` (Deterministic Fallback)**: Pure TypeScript rule baseline if all AI providers are unavailable.
+
+**Fail-Safe Human Override Queue:** If confidence remains `< 0.70` after `clef` escalation, the engine immediately creates an `OverrideItem` in the Human Override Queue and applies its `safeDefault` (**hold / close**) until an operator clicks **Approve**, **Reject**, or **Hold**.
+
+---
+
+## Google Services Used
+
+- **Google Cloud Run** — Single-container deployment (`asia-south1`, Hono API + SSE + static Vite SPA).
+- **Google Maps JS API** — Interactive mission control map (with automatic Leaflet/OSM fallback).
+- **Google Routes API (`computeRoutes`)** — Alternative route computation (`computeAlternativeRoutes`) protected by baked routes, 6 h cache, and `ROUTES_DAILY_CAP=40`.
+- **Google Gemini (`gemini-decision-1` & `gemini-4-hydrogen`)** — Tier 3 structured decision fallback (`gemini-decision-1`) and JSON-schema situation briefs / PO rationales (`gemini-4-hydrogen`).
+- **Cloud Firestore (ADC)** — Persistence for `audit_log`, `override_queue`, and `meta/budget-YYYY-MM-DD` with write governor and in-memory fallback.
+- **Secret Manager** — Runtime injection of `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY`, and `MAPS_API_KEY`.
+- **Cloud Logging** — Structured JSON logs on stdout (`severity`, `requestId`).
+
+---
+
+## Honest Scope Disclaimer
+
+- **Real:** Live Hyderabad weather forecasts and GloFAS river discharge in `/live` (via Open-Meteo), Google Maps JS / Leaflet map rendering, Google Routes API / OSRM routing, and live Cloudflare Clef + Google Gemini AI decisions.
+- **Simulated:** Vehicle fleet GPS telemetry, depot warehouse stock levels, relief camp requests, and the `/demo` `cloudburst` storm script.
+- **Illustrative Hazards:** Flood zones and inflated hazard polygons are **illustrative** scenario boundaries for logistics demonstration, not official municipal or hydrological flood maps.
+
+### Attribution
+
+[Weather data by Open-Meteo.com](https://open-meteo.com/) (licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+
+---
+
+## Local Development & Verification
+
+### Quick Start
 
 ```bash
 cp .env.example .env
@@ -29,14 +112,22 @@ npm run typecheck && npm run lint && npm test
 npm run dev
 ```
 
-## Multi-Agent Parallel Development & Fast Git Push
-
-Subagents follow strict directory ownership on `main` (single-branch rule) and commit/push safely via the mutex-locked helper:
+- **Quota Protection:** `.env.example` defaults to `MAP_PROVIDER=leaflet` and `PERSISTENCE=memory` so local development consumes zero Google Maps/Routes or Firestore quota.
+- **Hygiene & Submission Checks:**
 
 ```bash
-npm run agent:push -- --agent core --msg "feat(core): implement geo library" --scoped
-npm run agent:push -- --agent server --msg "feat(server): add open-meteo provider" --scoped
-npm run agent:push -- --agent web --msg "feat(web): build mission control shell" --scoped
+npm run check:size && npm run check:secrets
 ```
 
-See [docs/MULTI_AGENT_WORKFLOW.md](docs/MULTI_AGENT_WORKFLOW.md) for orchestration details.
+See [docs/ADR.md](docs/ADR.md) for Architecture Decision Records.
+
+---
+
+## Workspace Layout
+
+- `packages/core` (`@aegis/core`) — Pure TypeScript domain schemas, geo math, inventory ledger, vehicle motion, hazard rules, scenarios, and agent logic (zero IO)
+- `apps/server` (`@aegis/server`) — Hono API, SSE stream, Open-Meteo/Clef/Gemini/Routing providers, SessionManager, Firestore persistence
+- `apps/web` (`@aegis/web`) — React + Vite + Zustand mission control UI
+- `data/` — Seed zones, depots, camps, fleet, weather cells, baked routes, and recorded Clef fixtures (`< 300 KB` each)
+- `scripts/` — Probes, route baking, Clef evaluation/recording, repo hygiene, and parallel subagent git push helper
+- `docs/` — Architecture Decision Records (`ADR.md`) and planning/specification docs (`docs/plan/`)
