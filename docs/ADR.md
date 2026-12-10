@@ -24,49 +24,64 @@ This document records the core architectural decisions for **AEGIS SWARM** (`aeg
 
 ---
 
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:9090406e362b84db8a456afa6d83166490115ac653ee84caa31e21353457d752 -->
+
 ## ADR-002: Firestore via ADC with Memory Fallback
 
-- **Status:** Accepted
-- **Context:** Consequential AI decisions, human override items, and daily API/neuron budgets need durable persistence in production on Cloud Run, while local development and CI tests must run offline without GCP credentials or quota spend.
-- **Decision:** Use Cloud Firestore authenticated via Application Default Credentials (ADC, no key-file in git) for three collections/documents: `audit_log` (consequential decisions only), `override_queue`, and `meta/budget-YYYY-MM-DD` (batched every 30 s). Enforce a write governor (`≤ 100` writes/session, `≤ 15,000` writes/day). When `PERSISTENCE=memory` (default in `.env.example`) or ADC is unavailable, fall back cleanly to an in-memory store; `/healthz` reports the active `persistence` mode.
-- **Consequences:**
-  - Zero-config local development and deterministic unit/integration testing without Firestore emulators or service account JSON files.
-  - Bounded Firestore cost and write volume under bursty simulation speeds (`2×` / `4×`).
+- **Status:** Accepted as a design goal; Firestore persistence is not implemented.
+- **Context:** Consequential decisions, human overrides and API budgets need durable storage for an operational deployment. Local development and tests also need a bounded, credential-free mode.
+- **Planned decision:** Use Firestore with Application Default Credentials for the audit log, override queue and daily budget state, with bounded writes and a memory fallback.
+- **Current implementation:** Sessions and the default budget store are in memory. The environment accepts `PERSISTENCE=firestore`, but there is no Firestore store wired into the server. `/healthz` echoes the configured value; it does not verify a durable connection. Process restarts can lose session and budget state.
+- **Follow-up:** Implement and test the Firestore adapter, write limits, fallback and health reporting before relying on persistence. See [budget store](../apps/server/src/budget/types.ts), [environment parsing](../apps/server/src/infra/env.ts) and [health endpoint](../apps/server/src/app.ts).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:73db9511a5088e9446ddbd4c50e0aa12cf77c8077c8a83ad42faeeecc53fea1c -->
 
 ## ADR-003: Tiered Decision Engine (`clef-flash` → `clef` → `gemini-decision-1` → `rules`)
 
 - **Status:** Accepted
-- **Context:** Emergency logistics agents must make calibrated, typed judgments (`score`, `choice`, `noul`) under strict latency budgets, free-tier neuron quotas (10,000 neurons/day), and occasional provider timeouts—while never releasing convoys on uncertain AI output.
-- **Decision:** Route every agent decision through `decide()` in the Decision Engine with a 4-tier ladder:
-  1. **Tier 1 (`clef-flash`)**: Routine decisions (2.5 s timeout).
-  2. **Tier 2 (`clef`)**: Escalates low-confidence questions (`confidence < 0.70` or `|score - rulesLevel| ≥ 2` disagreement) and handles `highStakes: true` calls directly (e.g., vehicle entering a corridor with danger ≥ 2; 4 s timeout).
-  3. **Tier 3 (`gemini-decision-1`)**: Google Gemini structured decision fallback on Cloudflare error, timeout, or daily neuron cap (`CLEF_DAILY_NEURON_CAP=8000`; 3 s timeout).
-  4. **Tier 4 (`rules`)**: Pure deterministic TypeScript baseline if all remote providers fail.
-     If confidence remains `< 0.70` after `clef` escalation, the engine creates an `OverrideItem` in the Human Override Queue and **immediately applies `safeDefaults` (hold / close)**.
-- **Consequences:**
-  - Preserves ~80% of daily Clef neuron quota by reserving the 27B `clef` model for escalations and high-stakes corridor releases.
-  - Guarantees `decide()` always returns a valid `DecisionResult` and never throws to agents or leaves convoys in an unsafe state.
+- **Goal:** Route agent judgments through typed decisions and apply a safe default when confidence remains low.
+- **Decision:** Use `clef-flash` for routine questions and `clef` for low-confidence, rules-disagreement and high-stakes questions. If a provider is unavailable or over budget, try the Gemini decision provider and then a deterministic rules baseline or synthesized safe default.
+- **Human review:** For answers classified as low confidence, the engine creates an override and substitutes the question's configured safe default. See the [decision engine](../apps/server/src/decision/engine.ts).
+- **Verification and limits:** [Decision tests](../apps/server/test/decision.test.ts) exercise escalation, default application and fallbacks with mocked providers. These tests do not establish model calibration or guarantee physical safety. Provider credentials, service availability, routing inputs and operator actions affect a real deployment.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
-## ADR-004: Google Maps JS + Routes API with Leaflet/OSM & Baked/OSRM Fallback
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:28f88c5fdfa53302632920884e13d30c7d7ec946e6b0f7a92267eff021fa95bf -->
+
+## ADR-004: Map and Routing Fallbacks
 
 - **Status:** Accepted
-- **Context:** Real road-network geometry and alternative detours around flooded Hyderabad corridors are essential, but unrestricted Google Maps JS and Routes API calls during development and automated testing would rapidly exhaust API quotas.
-- **Decision:** Implement a prioritized routing chain: **baked routes JSON (`data/baked-routes.json`) → Google Routes API (`computeRoutes` with `computeAlternativeRoutes`) → OSRM emergency fallback → last baked baseline**. Protect quota with `ROUTES_DAILY_CAP=40`, a 6-hour `(origin, dest, variant)` cache, and `MAP_PROVIDER=leaflet` as the development default in `.env.example` (`MAP_PROVIDER=auto` in Cloud Run production, delivering `MAPS_API_KEY` at runtime via `/api/config`).
-- **Consequences:**
-  - Local development, CI, and `/demo` runs consume zero Google Maps/Routes quota while preserving realistic Hyderabad road polylines.
-  - Production deployments gain Google Maps JS rendering and live alternative-route calculation with automatic fallback if the daily cap is reached.
+- **Context:** The simulation needs candidate routes around flood corridors while limiting external API usage.
+- **Decision:** Prefer matching baked routes, then use cached candidates, Google Routes when configured and within budget, OSRM when enabled, and a deterministic fallback. The route checker tests candidates against active illustrative hazard polygons and can return `NO_SAFE_ROUTE`.
+- **Map rendering:** Google Maps is optional. With the default `MAP_PROVIDER=leaflet` setting or when Google Maps is unavailable, the UI displays its tactical SVG map.
+- **Consequences:** A six-hour route cache and daily Google Routes cap limit calls. Candidate geometry and illustrative hazards do not establish actual road conditions or guarantee physical safety. See [routing implementation](../apps/server/src/routing/router.ts) and [routing tests](../apps/server/test/routing.test.ts).
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
+
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:57af52afd82629be9aeb940a4ca66dd46d19fffd0055b75a24118161bf653012 -->
 
 ## ADR-005: Pure Deterministic Core (`packages/core` Zero-IO Invariant)
 
 - **Status:** Accepted
-- **Context:** Mixing network calls, filesystem IO, and `Date.now()`/`Math.random()` inside domain logic makes flood-response simulations flaky, hard to test, and prone to race conditions across parallel agent development.
-- **Decision:** Enforce a strict zero-IO boundary in `packages/core`: no network calls, no filesystem reads/writes, and no non-deterministic globals. Model simulation state as an event-sourced `World` updated by pure reducers, driven by a seeded `mulberry32` PRNG and explicit `SimClock` timestamps. All external data (Open-Meteo, Clef, Gemini, Routes, Firestore) lives in `apps/server` and passes validated `zod` schemas into `packages/core`.
-- **Consequences:**
-  - `/demo` scenarios (`cloudburst`) are 100% reproducible given a seed and command sequence.
-  - Core geo math, inventory ledgers, hysteresis rules, and agent logic run in milliseconds under Vitest without mocking network or disk IO.
+- **Context:** Mixing network calls, filesystem I/O and nondeterministic inputs with domain calculations makes simulations harder to test and reproduce.
+- **Decision:** Keep network and filesystem I/O in `apps/server` and pass validated data into `packages/core`. Keep domain calculations, the world reducer and seeded simulation logic separate from provider calls.
+- **Current implementation:** The shared [ID helper](../packages/core/src/utils/id.ts) uses random IDs, so complete event streams are not byte-for-byte reproducible from the seed alone.
+- **Consequences:** Fixed inputs enable repeatable tests of weather curves, geometry, inventory, motion and hysteresis without real provider calls.
+
+<!-- /coderabbit-ai-generated:v1 -->

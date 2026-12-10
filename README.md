@@ -1,115 +1,120 @@
 # AEGIS SWARM
 
-**Autonomous Emergency Response & Supply Chain Logistics Swarm**  
-**Domain:** Emergency Management | Supply Chain Logistics | Resource Optimisation | Multi-Agent Collaboration · `PromptWars × NIAT_KKH`
+<!-- coderabbit-ai-generated:v1 -->
 
-During emergencies such as floods, natural disasters, damaged infrastructure, and major supply disruptions, coordinating essential relief deliveries breaks down when supply availability, road safety, and vehicle locations shift faster than manual dispatchers can track. **AEGIS SWARM** solves this with a collaborative network of four specialized AI agents that continuously monitor weather and vehicle telemetry, discover available stock across regional suppliers, compute safe bypass routes around compromised corridors, and autonomously coordinate relief orders and deliveries—escalating uncertain calls to a fail-safe **Human Override Queue**.
+<!-- coderabbit-ai-generated-section:v1:d6c07c6c00904ecbbd224a7ce5e5d1ee2e5d362bf4601a2b487107e8d0b35306 -->
 
----
+**Autonomous Emergency Response & Supply Chain Logistics Swarm**
 
-## Problem Statement Alignment Matrix
+**Domain:** Emergency management · Supply chain logistics · Resource optimisation · Multi-agent collaboration
 
-| Challenge Requirement                                               | Implementation in AEGIS SWARM                                                                                                                                                                                                                                                              | Primary Modules                                                                                                                                                                                                                    |
-| :------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Continuous monitoring of weather conditions & vehicle locations** | Polls real-time Hyderabad precipitation & GloFAS river discharge (`Open-Meteo`, 10m/60m SWR cache) in `/live` or seeded storm progression in `/demo`, paired with continuous 250 ms SSE vehicle GPS & corridor-state telemetry.                                                            | [hazardRules.ts](packages/core/src/rules/hazardRules.ts), [vehicleMotion.ts](packages/core/src/motion/vehicleMotion.ts), [openmeteo.ts](apps/server/src/providers/openmeteo.ts), [manager.ts](apps/server/src/sessions/manager.ts) |
-| **Identify available supplies from regional suppliers**             | Queries real-time regional depot stock (`water_l`, `food_kits`, `med_kits`, `generators`), reserves inventory atomically, and generates split-order fulfillment plans across secondary suppliers when a primary hub faces shortages or flood exposure.                                     | [ledger.ts](packages/core/src/inventory/ledger.ts), [broker.ts](packages/core/src/agents/broker.ts), [seed.ts](packages/core/src/data/seed.ts)                                                                                     |
-| **Determine safe delivery routes around affected areas**            | Evaluates candidate delivery polylines against inflated hazard polygons (`+200 m` / `+400 m`), searches perpendicular bypass waypoints, and queries `Google Routes API` / `OSRM` / baked routes to keep convoys at zero hazard exposure.                                                   | [polygon.ts](packages/core/src/geo/polygon.ts), [navigator.ts](packages/core/src/agents/navigator.ts), [router.ts](apps/server/src/routing/router.ts)                                                                              |
-| **Autonomously coordinate relief orders & deliveries**              | Executes the full relief lifecycle (`pending` → `planned` / `held` → `dispatched` → `delivered`) with vehicle assignment, live in-transit rerouting, and situation/PO briefs (`gemini-4-hydrogen`).                                                                                        | [commander.ts](packages/core/src/agents/commander.ts), [worldState.ts](packages/core/src/world/worldState.ts), [hydrogen.ts](apps/server/src/providers/hydrogen.ts)                                                                |
-| **Collaborative network of specialized AI agents**                  | Four autonomous agents (`Sentinel`, `Broker`, `Navigator`, `Commander`) collaborate via typed `agent.handoff` events on `MessageBus`, routed through a calibrated 4-tier decision ladder (`clef-flash` → `clef` → `gemini-decision-1` → `rules`) with `< 0.70` confidence fail-safe holds. | [messageBus.ts](packages/core/src/bus/messageBus.ts), [engine.ts](apps/server/src/decision/engine.ts), [SwarmPanel.tsx](apps/web/src/components/SwarmPanel.tsx)                                                                    |
+AEGIS SWARM is an AI-assisted emergency logistics simulation for Hyderabad. Its goal is to help an operator coordinate relief when weather, road conditions and supplies are changing: four specialist agents assess hazards, plan orders across regional depots, check routes and dispatch a simulated fleet. The mission-control interface shows their decisions and lets a human resolve uncertain calls.
 
----
+**Scope:** Live mode can fetch weather forecasts and river discharge from Open-Meteo. Fleet positions, supplier stock, relief requests and deliveries are simulated in both modes. Hazard boundaries are illustrative, not official flood maps. This is a demonstration, not an operational emergency dispatch service.
 
-## End-to-End Autonomous Relief Flow
+## Problem Statement Alignment
 
-1. **Continuous Monitoring (`Weather & Hazard Sentinel`):** Evaluates rainfall rates (`mm/h`), 24-hour accumulation, and Musi river discharge ratios across 12 Hyderabad flood corridors using deterministic rules + Cloudflare Clef (`danger` score 0–4, `closure` noul, `storm_phase` choice) with 2-step hysteresis to avoid route flapping.
-2. **Regional Supplier Discovery & Resource Optimisation (`Supply & Inventory Broker`):** Computes feasible single-depot and split-depot fulfillment candidates (`planFulfillment`), filters against active hazard exposure, picks the optimal plan via Clef (`plan_choice` + `urgency`), reserves stock, and generates a plain-text purchase-order rationale via `gemini-4-hydrogen`.
-3. **Safe-Route Navigation (`Safe-Route Navigator`):** Continuously checks active convoy polylines against inflated hazard polygons (`Polyline ∩ Hazard`). On intersection, triggers `route.blocked`, computes safe detours via `Google Routes API` / `OSRM` / perpendicular bypass waypoints, validates `detour_stays_safe` via Clef, or holds the convoy cleanly until corridors clear.
-4. **Autonomous Dispatch & Fail-Safe Escalation (`Dispatch Commander`):** Assigns vehicles, escalates high-stakes corridor entries (`danger >= 2`) directly to the 27B `clef` model, and immediately places any `< 0.70` confidence decision into the **Human Override Queue** with its `safeDefault` (`hold` / `close`) applied until an operator approves, rejects, or holds.
+| Challenge                                 | What AEGIS demonstrates                                                                                                                                                                                                                                    | Implementation and verification                                                                                                                                              |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Monitor weather and vehicle locations     | In `/live`, cached Open-Meteo weather and GloFAS discharge feed hazard assessment when the provider is available. Simulated vehicle positions and zone states are streamed to the dashboard. The server advances a session while it has an SSE subscriber. | [Weather provider](apps/server/src/providers/openmeteo.ts) · [Session manager](apps/server/src/sessions/manager.ts) · [Provider tests](apps/server/test/providers.test.ts)   |
+| Identify supplies from regional suppliers | Seeded depots represent suppliers. The Broker checks unreserved simulated inventory, builds up to three fulfillment candidates, reserves stock and can split an order across depots. Unfilled quantities remain a shortfall.                               | [Inventory ledger](packages/core/src/inventory/ledger.ts) · [Broker](packages/core/src/agents/broker.ts) · [Inventory test](packages/core/test/engine.test.ts)               |
+| Route around affected areas               | The Navigator checks routes against active illustrative hazard polygons. The routing service evaluates candidates and bypass waypoints; if it cannot find a route clear of those polygons, it returns `NO_SAFE_ROUTE` for the agent to hold.               | [Navigator](packages/core/src/agents/navigator.ts) · [Routing service](apps/server/src/routing/router.ts) · [Routing tests](apps/server/test/routing.test.ts)                |
+| Coordinate orders and deliveries          | Requests trigger planning, stock reservation, vehicle assignment and simulated movement. The dashboard displays orders, fleet state, events and situation briefs; operators can resolve overrides.                                                         | [Commander](packages/core/src/agents/commander.ts) · [World state](packages/core/src/world/worldState.ts) · [Scenario test](apps/server/test/cloudburst.integration.test.ts) |
+| Collaborate through specialist AI agents  | Sentinel, Broker, Navigator and Commander exchange typed events and handoffs. The decision engine can use Clef and Gemini when configured, with recorded or deterministic rules as fallbacks and safe defaults for low-confidence decisions.               | [Message bus](packages/core/src/bus/messageBus.ts) · [Decision engine](apps/server/src/decision/engine.ts) · [Decision tests](apps/server/test/decision.test.ts)             |
 
----
+## How a Relief Request Moves Through the Swarm
 
-## Live Modes & Deep Links
+1. **Sentinel — monitor:** Combines weather observations and deterministic thresholds with decision results to assess corridor danger and closure. The demo uses a scripted storm; live observations depend on Open-Meteo availability.
+2. **Broker — plan:** Evaluates simulated depot stock, shortfalls, estimated travel and hazard exposure to produce fulfillment candidates. It reserves stock for the selected plan.
+3. **Commander — dispatch:** Selects a vehicle and records the release decision. Low-confidence decisions can create an override and apply the configured safe default while an operator reviews it.
+4. **Navigator — adapt:** Checks a vehicle's route against active hazards and asks the routing service for a detour. The vehicle can be held if a suitable route cannot be found. Agent handoffs and decisions appear in the timeline and swarm panel.
 
-Both modes run from a single container deployment without a login wall (root `/` redirects to `/demo`):
+The simulation checks geometry against its known hazard polygons; it cannot establish actual road safety or guarantee a safe delivery.
 
-- **Live Deployment:** `https://aegis-cuyy.onrender.com/demo` · `https://aegis-cuyy.onrender.com/live`
-- **[Demo Mode (`/demo`)](/demo):** Deterministic seeded `cloudburst` storm (60 sim-min at `1×`, `2×`, `4×` speed). Demonstrates Musi corridor activation/rerouting, Central depot water shortfall split orders, and a borderline Begumpet underpass override. Includes rain slider and manual hazard injection/clear controls.
-- **[Live Telemetry Mode (`/live`)](/live):** Real-time Hyderabad weather and GloFAS river discharge via Open-Meteo (`1×` real-time clock). Activates hazards only when live thresholds are exceeded and supports submitting real relief requests and resolving overrides against simulated fleet and depot stock.
+## Run the Two Modes
 
-| Capability           | `/demo`                                               | `/live`                                                                         |
-| -------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------- |
-| **Weather & River**  | Scripted `cloudburst` storm (seeded, deterministic)   | Real Open-Meteo forecast (10 min cache) + GloFAS river discharge (60 min cache) |
-| **Simulation Clock** | `1 real s = 20 sim s` (`1×`, `2×`, `4×`)              | Real-time (`1×`)                                                                |
-| **Hazards**          | Scenario script + manual injection/clear              | Activated only when real thresholds are exceeded                                |
-| **Fleet & Stock**    | Simulated                                             | Simulated (labelled in UI)                                                      |
-| **Operator Actions** | Rain slider, inject/clear hazard, pause, speed, reset | Create relief request, resolve overrides                                        |
+Both modes use the same container and `/` redirects to `/demo`.
+
+- **[Demo](https://aegis-cuyy.onrender.com/demo):** A seeded Hyderabad cloudburst, simulated relief requests and controls for rain, hazards, pause and speed.
+- **[Live readiness drill](https://aegis-cuyy.onrender.com/live):** Open-Meteo weather and river data when available, plus operator-created simulated relief requests, stock, fleet and deliveries.
+
+Forecasts are cached for 10 minutes and river data for 60 minutes; cached values may be served stale after a provider failure. Decisions and routing depend on configured providers, available quota and fallbacks. The dashboard labels offline mock data if it cannot create a server session.
 
 ---
+
+<!-- /coderabbit-ai-generated:v1 --><!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:fb22f764cd2b3aedf29ac47075ebb80e333aa393f245c62b3bbcac00293b6c67 -->
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  UI[React Mission Control] -->|REST + SSE| API
-  subgraph CloudRun[Container: aegis-swarm]
-    API[Hono API + SSE] --> SM[SessionManager]
-    SM --> BUS[MessageBus]
-    BUS --- S[Sentinel] & B[Broker] & N[Navigator] & C[Commander]
-    S & B & N & C --> DE[Decision Engine]
-    DE --> CF[(clef-flash / clef)]
-    DE --> GD[(gemini-decision-1)]
-    DE --> RU[rules fallback]
-    B & C --> HY[(gemini-4-hydrogen)]
-    N --> RT[Routing Service]
-    RT --> BK[(baked routes JSON)]
-    RT --> GR[(Google Routes API)]
-    RT --> OS[(OSRM / fallback)]
-    S --> WX[Open-Meteo Cache] --> OM[(Open-Meteo API)]
-    SM --> ST[(Memory / Firestore Hook)]
-  end
-  UI --> MAP[Google Maps JS / Tactical Vector Map]
+  UI[React mission control] -->|REST and SSE| API[Hono API]
+  API --> SM[Session manager]
+  SM --> BUS[Message bus]
+  BUS --- S[Sentinel] & B[Broker] & N[Navigator] & C[Commander]
+  S & B & N & C --> DE[Decision engine]
+  DE --> CF[Clef]
+  DE --> GD[Gemini decision fallback]
+  DE --> RU[Rules fallback]
+  B & C --> HY[Gemini or template briefs]
+  N --> RT[Baked, Google Routes, OSRM or fallback]
+  SM --> WX[Open-Meteo weather cache]
+  SM --> MEM[In-memory session state]
 ```
 
-### Deterministic Core vs. Probabilistic AI Judgment
+The domain code in [packages/core](packages/core/src) contains the inventory, geometry, simulation and agent logic; [apps/server](apps/server/src) supplies HTTP, provider and session adapters; [apps/web](apps/web/src) renders mission control. Typed schemas, explicit adapters, provider budgets and isolated tests keep these responsibilities reviewable.
 
-- **Deterministic Code (`packages/core`, zero IO):** Stock reservation math, polyline-polygon intersection, polygon inflation (`+200 m` / `+400 m`), ETA/distance, vehicle motion (`30 km/h`), hysteresis, and budget caps.
-- **Probabilistic AI (`apps/server/src/decision`):** Severity scoring, corridor closure judgment, fulfillment plan preference, detour selection, and convoy release gating. Agents validate every AI choice against hard feasibility constraints before mutating state.
-- **4-Tier Decision Ladder:** `clef-flash` (routine, 2.5 s) → `clef` (low-confidence `< 0.70`, rules disagreement `≥ 2`, or `highStakes`, 4 s) → `gemini-decision-1` (provider failover, 3 s) → `rules` (zero-dependency deterministic fallback).
+The [decision engine](apps/server/src/decision/engine.ts) starts with `clef-flash` for routine questions and can escalate low-confidence or high-stakes questions to `clef`. It can fall back to Gemini and then deterministic rules. Persistent uncertainty is surfaced as an override with the question's safe default. Provider calls depend on configuration and availability.
 
 ---
 
-## Google Services & External Integrations
+<!-- /coderabbit-ai-generated:v1 --><!-- coderabbit-ai-generated:v1 -->
 
-- **Google Cloud Run** — Single-container deployment (`asia-south1`, Hono API + SSE + static Vite SPA).
-- **Google Maps JS API & Routes API (`computeRoutes`)** — Interactive map + alternative route calculation protected by baked Hyderabad routes, 6 h cache, and `ROUTES_DAILY_CAP=40`.
-- **Google Gemini (`gemini-decision-1` & `gemini-4-hydrogen`)** — Tier 3 decision failover and JSON-schema situation briefs / PO rationales (`GET /api/sessions/:id/brief`).
-- **Cloudflare Workers AI (`clef-flash` & `clef`)** — Primary calibrated decision engine with SHA-256 state caching and `BudgetGovernor` (`CLEF_DAILY_NEURON_CAP=8000`).
-- **Open-Meteo & GloFAS** — Live weather forecast and river discharge telemetry in `/live`.
-- **Cloud Logging & Secret Manager** — Structured stdout JSON logging (`severity`, `requestId`) and runtime secret injection.
+<!-- coderabbit-ai-generated-section:v1:6180456fca637cc621873ab82c34564892de6657c5b8fac84338d08e48933987 -->
 
----
+## Integrations and Availability
 
-## Quality, Security & Accessibility Controls
-
-- **Type Safety & Architecture:** Strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`, zero `any`), Zod validation on all REST/provider/env boundaries, and pure zero-IO domain logic in `packages/core`.
-- **Security:** Strict CSP (`object-src 'none'`, `frame-ancestors 'none'`, no `unsafe-inline` scripts), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Permissions-Policy`, `64 KB` body limit, per-IP rate limiting (`30 req/min`), path-traversal protection, and plain-text sanitization for field notes and LLM outputs.
-- **Accessibility (WCAG 2.2 AA):** Semantic landmarks, skip link, keyboard-operable map entities and `tablist`/`tabpanel` widgets, `aria-live="polite"` event log, `role="progressbar"` confidence meters, `prefers-reduced-motion` support, and icon + text status badges (documented in [docs/a11y-report.md](docs/a11y-report.md)).
+- **Open-Meteo / GloFAS:** forecast and discharge inputs for live mode, with caching and stale responses on supported failure paths.
+- **Cloudflare Clef and Google Gemini:** optional remote decision and briefing providers. When unavailable, the server can use recorded decisions, rules or template briefs.
+- **Google Maps / Routes and OSRM:** optional map and route providers. The application also supports baked routes, a tactical vector map and deterministic routing fallback. A fallback route is not proof of real-world road safety.
+- **Cloud Run / container hosting:** the Dockerfile packages the server and web application in one container. The deployment guide documents Cloud Run; the listed public URL is a Render deployment.
+- **Persistence:** sessions and default budget state are in memory. Firestore is a planned integration, not an implemented durable store. Setting `PERSISTENCE=firestore` alone does not persist data; see [ADR-002](docs/ADR.md#adr-002-firestore-via-adc-with-memory-fallback).
 
 ---
 
-## Honest Scope Disclaimer
+<!-- /coderabbit-ai-generated:v1 --><!-- coderabbit-ai-generated:v1 -->
 
-- **Real:** Live Hyderabad weather forecasts and GloFAS river discharge in `/live` (via Open-Meteo), Google Maps JS / tactical vector map rendering, Google Routes API / OSRM routing, and live Cloudflare Clef + Google Gemini AI decisions.
-- **Simulated:** Vehicle fleet GPS telemetry, depot warehouse stock levels, relief camp requests, and the `/demo` `cloudburst` storm script.
-- **Illustrative Hazards:** Flood zones and inflated hazard polygons are **illustrative** scenario boundaries for logistics demonstration, not official municipal or hydrological flood maps.
+<!-- coderabbit-ai-generated-section:v1:2fb5f7d2db956f4a3bbf4a70683e029c60c4ce384bca98c7492804bef048c01c -->
 
-### Attribution
+## Code Quality and Verification
 
-[Weather data by Open-Meteo.com](https://open-meteo.com/) (licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Separation of responsibilities:** Domain logic, server adapters and UI live in separate workspaces. The [architecture decisions](docs/ADR.md) explain the boundaries and tradeoffs.
+- **Typed boundaries:** TypeScript uses strict settings, and Zod schemas validate request and provider data. Tests cover decision escalation, inventory allocation, route intersections, API handling and client session recovery.
+- **Failure handling:** The server uses provider timeouts, caches, rate and budget limits; uncertain AI answers can be held for human review. Security headers and request limits are covered by [server route tests](apps/server/test/routes.test.ts).
+- **Accessible controls:** Mission control includes keyboard controls, a skip link, semantic landmarks and status text. See the [accessibility report](docs/a11y-report.md) for the fixes documented by the project.
+
+### Evidence in the Test Suite
+
+- [Cloudburst integration test](apps/server/test/cloudburst.integration.test.ts): checks a simulated hour, hazard activation, a manual clear, split-order count and brief generation. It uses rules and baked/fallback routing; it does not verify live providers or physical deliveries.
+- [Routing tests](apps/server/test/routing.test.ts): exercise a polygon-crossing route, a bypass and a case with no safe route.
+- [Decision tests](apps/server/test/decision.test.ts): check escalation, safe defaults, high-stakes selection and provider fallbacks using mocked responses.
+- [Session lifecycle tests](apps/web/test/session-lifecycle.test.ts): check mode changes, replay and stale responses in the client.
+
+Weather attribution: [Open-Meteo.com](https://open-meteo.com/) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
 
 ---
+
+<!-- /coderabbit-ai-generated:v1 --><!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:92fa16f58dfaa05bc8df0f2418fa0d854c583ff590618f8ed4dfd7bcdc728c9d -->
 
 ## Local Development & Verification
+
+Requires Node.js 22+ and npm 10+. Copy the example environment file and keep provider credentials outside Git. The default map and persistence settings avoid Google Maps and Firestore calls locally. The tests run without real provider credentials.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ```bash
 cp .env.example .env
@@ -119,5 +124,12 @@ npm run build && npm run check:size && npm run check:secrets
 npm run dev
 ```
 
-- **Quota Protection:** `.env.example` defaults to `MAP_PROVIDER=leaflet` and `PERSISTENCE=memory` so local development consumes zero Google Maps/Routes or Firestore quota.
+<!-- coderabbit-ai-generated:v1 -->
+
+<!-- coderabbit-ai-generated-section:v1:4146e438c6213129eb4c2d2898c2ebb087e34fe9a3bb8f0236f1f1dfde19439c -->
+
+- **Quota protection:** `MAP_PROVIDER=leaflet` selects the vector map. Routing is configured separately; leave `MAPS_API_KEY` unset or set `ROUTING_PROVIDER=baked` to avoid Google Routes calls locally.
+
+<!-- /coderabbit-ai-generated:v1 -->
+
 - **Docs:** [Architecture Decision Records](docs/ADR.md) · [API Facts & Probes](docs/API_FACTS.md) · [Deployment Guide](docs/DEPLOY.md) · [Accessibility Audit](docs/a11y-report.md)

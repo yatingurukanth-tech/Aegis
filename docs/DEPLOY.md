@@ -25,15 +25,17 @@ Concise runbook for building and deploying the **AEGIS SWARM** autonomous emerge
 
 ---
 
-## 2. Firestore Native Database Setup
+<!-- coderabbit-ai-generated:v1 -->
 
-Create a Firestore database in **Native mode** in your target region (e.g., `asia-south1` or `us-central1`):
+<!-- coderabbit-ai-generated-section:v1:387ae7aaed5972c1d798108639b5ff2480caa0e1c284a3108a1e8f2adf1e2bec -->
 
-```bash
-gcloud firestore databases create --location=asia-south1 --type=firestore-native
-```
+## 2. Persistence Status
 
-Ensure the Cloud Run runtime service account has the `roles/datastore.user` IAM role.
+Sessions and the default budget store are in memory. The deployment script currently sets `PERSISTENCE=firestore`, but this is a configuration hook: a Firestore adapter has not been implemented. The health response reports the configured value and does not prove a Firestore connection. Expect session and budget state to be lost on process restart.
+
+The planned Firestore setup, ADC access and write limits are described in [ADR-002](ADR.md#adr-002-firestore-via-adc-with-memory-fallback). Implement and verify that adapter before relying on durable state.
+
+<!-- /coderabbit-ai-generated:v1 -->
 
 ---
 
