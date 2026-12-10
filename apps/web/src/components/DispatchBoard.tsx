@@ -257,6 +257,8 @@ export function DispatchBoard() {
   const snapshot = useSwarmStore((s) => s.snapshot);
   const events = useSwarmStore((s) => s.events);
   const sendCommand = useSwarmStore((s) => s.sendCommand);
+  const generateBrief = useSwarmStore((s) => s.generateBrief);
+  const briefLoading = useSwarmStore((s) => s.briefLoading);
   const activeMobileTab = useSwarmStore((s) => s.activeMobileTab);
 
   const [activeTab, setActiveTab] = useState<DispatchTabId>('fleet');
@@ -894,6 +896,17 @@ export function DispatchBoard() {
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
+                disabled={!snapshot || briefLoading}
+                aria-busy={briefLoading}
+                onClick={() => {
+                  void generateBrief();
+                }}
+              >
+                {briefLoading ? 'Generating Brief…' : 'Generate Brief (Gemini)'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm"
                 disabled={!snapshot}
                 onClick={handleDownloadJson}
               >

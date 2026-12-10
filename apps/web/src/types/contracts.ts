@@ -237,6 +237,7 @@ export interface WorldSnapshot {
   simTime: number;
   running: boolean;
   speed: 1 | 2 | 4;
+  stormPhase?: 'calm' | 'building' | 'peak' | 'receding';
   zones: Zone[];
   zoneStates: Record<string, ZoneState>;
   hazards: Hazard[];

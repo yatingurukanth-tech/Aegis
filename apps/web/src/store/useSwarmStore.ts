@@ -5,7 +5,7 @@ import {
   createMockSnapshot,
   createMockTick,
 } from '../lib/mockSse.js';
-import { normalizeWorldSnapshot } from '../lib/normalizeSnapshot.js';
+import { normalizeSituationBrief, normalizeWorldSnapshot } from '../lib/normalizeSnapshot.js';
 import { SseClient } from '../lib/sse.js';
 import type {
   AgentEvent,
@@ -40,6 +40,7 @@ export interface SwarmState {
   inspectedDecisionId: string | null;
   activeMobileTab: MobileTab;
   overrideDrawerOpen: boolean;
+  briefLoading: boolean;
   lastError: string | null;
 
   setRole: (role: UserRole) => void;
@@ -55,6 +56,7 @@ export interface SwarmState {
   initSession: (mode: AppMode, scenarioId?: string) => Promise<void>;
   recreateSession: () => Promise<void>;
   sendCommand: (cmd: SessionCommand) => Promise<void>;
+  generateBrief: () => Promise<void>;
   cleanup: () => void;
 }
 
@@ -117,6 +119,7 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
   inspectedDecisionId: null,
   activeMobileTab: 'map',
   overrideDrawerOpen: false,
+  briefLoading: false,
   lastError: null,
 
   setRole: (role) => {
@@ -485,6 +488,53 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
       }
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Network error sending command' });
+    }
+  },
+
+  generateBrief: async () => {
+    const { usingMock, sessionId, snapshot } = get();
+    if (!snapshot) return;
+    set({ briefLoading: true, lastError: null });
+
+    if (usingMock || !sessionId) {
+      const mockBrief = {
+        headline: `Hyderabad ${snapshot.mode.toUpperCase()} Brief (${snapshot.stormPhase ?? 'active'})`,
+        bullets: [
+          `Active hazards: ${String(snapshot.hazards.length)} · Pending overrides: ${String(snapshot.overrides.filter((o) => o.status === 'pending').length)}`,
+          `Active orders: ${String(snapshot.orders.length)} · Fleet enroute: ${String(snapshot.vehicles.filter((v) => v.state === 'enroute').length)}`,
+        ],
+        risks: snapshot.hazards.map((h) => `Zone ${h.zoneId} at Danger Level ${String(h.level)}`),
+        nextActions: ['Monitor Musi corridor danger thresholds and clear pending overrides.'],
+        source: 'template' as const,
+        generatedAtSim: snapshot.simTime,
+      };
+      set({ snapshot: { ...snapshot, brief: mockBrief }, briefLoading: false });
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/brief`);
+      if (res.status === 404) {
+        await get().recreateSession();
+        return;
+      }
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+        set({ lastError: errBody.error?.message ?? `Brief generation failed (${String(res.status)})` });
+        return;
+      }
+      const rawBrief: unknown = await res.json();
+      const curr = get().snapshot;
+      if (curr) {
+        const normalizedBrief = normalizeSituationBrief(rawBrief, curr.simTime);
+        if (normalizedBrief) {
+          set({ snapshot: { ...curr, brief: normalizedBrief } });
+        }
+      }
+    } catch (err) {
+      set({ lastError: err instanceof Error ? err.message : 'Network error generating brief' });
+    } finally {
+      set({ briefLoading: false });
     }
   },
 

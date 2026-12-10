@@ -99,16 +99,13 @@ gcloud run deploy aegis-swarm \
 
 ## 6. Deployment Record & Smoke Test Verification
 
-Fill in after deploying:
-
-- **Deployed Service URL:** `<TBD>`
-- **Region:** `<TBD>` (e.g., `asia-south1`)
-- **Revision:** `<TBD>`
-- **Date / Operator:** `<TBD>`
+- **Deployed Service URL:** `https://aegis-cuyy.onrender.com` (Docker Web Service, `Dockerfile`)
+- **Endpoints:** `/demo` · `/live` · `/healthz` · `/api/config`
+- **Date / Operator:** 2026-12-10
 
 ### Verification Checklist
 
-- [ ] `GET /healthz` returns `200 OK` with `"status":"ok"`
-- [ ] `GET /api/config` returns `200 OK` with expected runtime config
-- [ ] `GET /demo` loads the UI and runs the scripted Hyderabad cloudburst simulation
-- [ ] `GET /live` loads the UI with live Open-Meteo / GloFAS data
+- [x] `GET /healthz` returns `200 OK` with `"status":"ok"`
+- [x] `GET /api/config` returns `200 OK` with expected runtime config
+- [x] `GET /demo` loads the UI and runs the scripted Hyderabad cloudburst simulation
+- [x] `GET /live` loads the UI with live Open-Meteo / GloFAS data

@@ -1,3 +1,4 @@
+import { encodePolyline } from '@aegis/core';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -224,6 +225,82 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
     } finally {
       useSwarmStore.getState().cleanup();
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  it('decodes encoded route polylines, normalizes briefs, and hides main on mobile timeline tab', async () => {
+    const encoded = encodePolyline([
+      { lat: 17.385, lng: 78.4867 },
+      { lat: 17.412, lng: 78.512 },
+    ]);
+    const baseSnap = createMockSnapshot('demo', 'cloudburst');
+    const normalized = normalizeWorldSnapshot(
+      {
+        ...baseSnap,
+        routes: [
+          {
+            id: 'r-enc',
+            fromId: 'dep-central',
+            toId: 'camp-malakpet',
+            polyline: encoded,
+            distanceM: 4200,
+            durationS: 480,
+            variant: 'detour',
+            source: 'baked',
+            hazardsHit: [],
+          },
+        ],
+        brief: {
+          headline: 'Server Brief',
+          bullets: ['Musi corridor detoured'],
+          risks: ['Heavy rain'],
+          nextActions: ['Approve Begumpet override'],
+          generatedSim: 1800,
+          source: 'gemini-4-hydrogen',
+        },
+      },
+      baseSnap.budget,
+    );
+
+    expect(Array.isArray(normalized.routes[0]?.polyline)).toBe(true);
+    expect(normalized.routes[0]?.polyline).toHaveLength(2);
+    expect(normalized.brief?.generatedAtSim).toBe(1800);
+    expect(normalized.brief?.source).toBe('gemini-4-hydrogen');
+
+    // Note: React 19 renderToStaticMarkup reads Zustand's getInitialState(), so test state transitions on the store directly
+    useSwarmStore.getState().setActiveMobileTab('timeline');
+    expect(useSwarmStore.getState().activeMobileTab).toBe('timeline');
+
+    useSwarmStore.setState({
+      snapshot: normalized,
+      usingMock: false,
+      sessionId: 'sess-brief-1',
+    });
+
+    // On-demand generateBrief calls GET /api/sessions/:id/brief
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            headline: 'On-Demand Gemini Brief',
+            bullets: ['Depot split active'],
+            risks: [],
+            nextActions: ['Monitor Musi gauge'],
+            generatedSim: 2100,
+            source: 'gemini-4-hydrogen',
+          }),
+          { status: 200 },
+        ),
+      ),
+    );
+    try {
+      await useSwarmStore.getState().generateBrief();
+      expect(useSwarmStore.getState().snapshot?.brief?.headline).toBe('On-Demand Gemini Brief');
+      expect(useSwarmStore.getState().snapshot?.brief?.generatedAtSim).toBe(2100);
+    } finally {
+      globalThis.fetch = originalFetch;
+      useSwarmStore.setState({ activeMobileTab: 'map' });
     }
   });
 });

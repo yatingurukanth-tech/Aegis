@@ -8,8 +8,9 @@ AEGIS SWARM addresses the _Autonomous Emergency Response & Supply Chain Logistic
 
 ## Live Modes & Deep Links
 
-Both modes are served from a single Cloud Run deployment (no login wall). Root `/` redirects to `/demo`.
+Both modes are served from a single container deployment (no login wall). Root `/` redirects to `/demo`.
 
+- **Live Deployment:** `https://aegis-cuyy.onrender.com/demo` · `https://aegis-cuyy.onrender.com/live`
 - **[Demo Mode (`/demo`)](/demo)** — Deterministic seeded `cloudburst` scenario (60 sim-minutes ≈ 3 real minutes at `1×`; supports `1×`, `2×`, and `4×` clock speeds). Includes interactive rain slider, manual hazard injection/clearing, pause/reset, and a scripted borderline underpass event that triggers the Human Override Queue.
 - **[Live Telemetry Mode (`/live`)](/live)** — Real-time Hyderabad weather and GloFAS river discharge from Open-Meteo (server-cached, `1×` real-time clock). Runs in readiness drill mode: hazards activate only if real thresholds are exceeded, and operators can submit relief requests and resolve overrides against simulated fleet and depot stock.
 
@@ -82,8 +83,8 @@ Every agent judgment routes through `decide()` in the Decision Engine with state
 - **Google Cloud Run** — Single-container deployment (`asia-south1`, Hono API + SSE + static Vite SPA).
 - **Google Maps JS API** — Interactive mission control map (with automatic Leaflet/OSM fallback).
 - **Google Routes API (`computeRoutes`)** — Alternative route computation (`computeAlternativeRoutes`) protected by baked routes, 6 h cache, and `ROUTES_DAILY_CAP=40`.
-- **Google Gemini (`gemini-decision-1` & `gemini-4-hydrogen`)** — Tier 3 structured decision fallback (`gemini-decision-1`) and JSON-schema situation briefs / PO rationales (`gemini-4-hydrogen`).
-- **Cloud Firestore (ADC)** — Persistence for `audit_log`, `override_queue`, and `meta/budget-YYYY-MM-DD` with write governor and in-memory fallback.
+- **Google Gemini (`gemini-decision-1` & `gemini-4-hydrogen`)** — Tier 3 structured decision fallback (`gemini-decision-1`) and JSON-schema situation briefs / PO rationales (`gemini-4-hydrogen`, also callable on demand via `GET /api/sessions/:id/brief`).
+- **Persistence (`memory` / `firestore` config hook)** — Bounded in-memory session, ring-buffer, and budget governor state (`MemoryStore` default; `PERSISTENCE=firestore` config hook ready for Cloud Run).
 - **Secret Manager** — Runtime injection of `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `GEMINI_API_KEY`, and `MAPS_API_KEY`.
 - **Cloud Logging** — Structured JSON logs on stdout (`severity`, `requestId`).
 
@@ -126,7 +127,7 @@ See [docs/ADR.md](docs/ADR.md) for Architecture Decision Records.
 ## Workspace Layout
 
 - `packages/core` (`@aegis/core`) — Pure TypeScript domain schemas, geo math, inventory ledger, vehicle motion, hazard rules, scenarios, and agent logic (zero IO)
-- `apps/server` (`@aegis/server`) — Hono API, SSE stream, Open-Meteo/Clef/Gemini/Routing providers, SessionManager, Firestore persistence
+- `apps/server` (`@aegis/server`) — Hono API, SSE stream, Open-Meteo/Clef/Gemini/Routing providers, and `SessionManager`
 - `apps/web` (`@aegis/web`) — React + Vite + Zustand mission control UI
 - `data/` — Seed zones, depots, camps, fleet, weather cells, baked routes, and recorded Clef fixtures (`< 300 KB` each)
 - `scripts/` — Probes, route baking, Clef evaluation/recording, repo hygiene, and parallel subagent git push helper

@@ -168,6 +168,10 @@ body {
 }
 
 @media (max-width: 1080px) {
+  .app-shell {
+    grid-template-rows: auto auto 1fr;
+  }
+
   .mobile-nav-tabs {
     display: flex;
     gap: var(--gap-xs);

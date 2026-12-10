@@ -43,6 +43,7 @@ export function App() {
       {lastError ? (
         <div
           role="alert"
+          aria-live="polite"
           style={{
             padding: '0.5rem 0.75rem',
             borderRadius: 'var(--radius-sm)',
@@ -73,7 +74,11 @@ export function App() {
         ))}
       </nav>
 
-      <main id="main-content" className="app-main" tabIndex={-1}>
+      <main
+        id="main-content"
+        className={`app-main${activeMobileTab === 'timeline' ? ' mobile-hidden' : ''}`}
+        tabIndex={-1}
+      >
         <div className={activeMobileTab === 'swarm' ? '' : 'mobile-hidden'}>
           <SwarmPanel />
         </div>

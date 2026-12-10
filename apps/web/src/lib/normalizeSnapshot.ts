@@ -2,45 +2,57 @@ import type {
   BudgetSnapshot,
   LatLng,
   RoutePlan,
+  SituationBrief,
   WeatherCellObs,
   WorldSnapshot,
 } from '../types/contracts.js';
 
+// Local decoder avoids pulling @aegis/core's zod schemas into the browser bundle.
 function decodePolyline(encoded: string): LatLng[] {
   const points: LatLng[] = [];
   let index = 0;
   let lat = 0;
   let lng = 0;
-
-  while (index < encoded.length) {
+  const readDelta = (): number => {
     let shift = 0;
     let result = 0;
     let byte = 0;
     do {
-      byte = encoded.charCodeAt(index) - 63;
-      index += 1;
+      byte = encoded.charCodeAt(index++) - 63;
       result |= (byte & 0x1f) << shift;
       shift += 5;
     } while (byte >= 0x20 && index < encoded.length);
-    const dLat = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
-    lat += dLat;
-
-    shift = 0;
-    result = 0;
-    do {
-      if (index >= encoded.length) break;
-      byte = encoded.charCodeAt(index) - 63;
-      index += 1;
-      result |= (byte & 0x1f) << shift;
-      shift += 5;
-    } while (byte >= 0x20 && index < encoded.length);
-    const dLng = (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
-    lng += dLng;
-
+    return (result & 1) !== 0 ? ~(result >> 1) : result >> 1;
+  };
+  while (index < encoded.length) {
+    lat += readDelta();
+    if (index >= encoded.length) break;
+    lng += readDelta();
     points.push({ lat: lat / 1e5, lng: lng / 1e5 });
   }
-
   return points;
+}
+
+export function normalizeSituationBrief(
+  rawBrief: unknown,
+  fallbackSim: number,
+): SituationBrief | null {
+  if (!rawBrief || typeof rawBrief !== 'object') {
+    return null;
+  }
+  const b = rawBrief as Record<string, unknown>;
+  const generatedAtSim =
+    typeof b['generatedAtSim'] === 'number'
+      ? b['generatedAtSim']
+      : typeof b['generatedSim'] === 'number'
+        ? b['generatedSim']
+        : fallbackSim;
+  const source = b['source'] === 'gemini-4-hydrogen' ? 'gemini-4-hydrogen' : 'template';
+  return {
+    ...(b as unknown as SituationBrief),
+    generatedAtSim,
+    source,
+  };
 }
 
 /**
@@ -137,7 +149,7 @@ export function normalizeWorldSnapshot(
     vehicles,
     routes,
     weatherCells,
-    brief: (rec['brief'] as WorldSnapshot['brief'] | undefined) ?? null,
+    brief: normalizeSituationBrief(rec['brief'], simTime),
     budget,
   };
 }

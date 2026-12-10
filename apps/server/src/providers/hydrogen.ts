@@ -744,112 +744,57 @@ export class HydrogenClient {
     this.sessionCallCounts.set(sessionKey, prev + 1);
   }
 
-  private async generateStructured(params: {
-    operation: 'brief' | 'po_rationale';
-    cacheKey: string;
-    prompt: string;
-    sessionId: string | undefined;
-    fallback: () => HydrogenTextOutput;
-  }): Promise<{
+  private templateOutcome(
+    fallback: () => HydrogenTextOutput,
+    startedAt: number,
+  ): {
     output: HydrogenTextOutput;
     source: HydrogenSource;
     cached: boolean;
     latencyMs: number;
-  }> {
-    const startedAt = performance.now();
+  } {
+    return {
+      output: fallback(),
+      source: 'template',
+      cached: false,
+      latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
+    };
+  }
 
-    // 1. Check LRU hash cache first (does not consume session cap or budget)
-    const cachedEntry = this.getCached(params.cacheKey);
-    if (cachedEntry !== undefined) {
-      return {
-        output: cachedEntry,
-        source: 'cached',
-        cached: true,
-        latencyMs: 0,
-      };
+  private async canSpendBudget(
+    operation: 'brief' | 'po_rationale',
+    sessionId: string | undefined,
+    sessionKey: string,
+  ): Promise<boolean> {
+    if (this.budgetHook === undefined) {
+      return true;
     }
-
-    // 2. Check API key availability
-    if (this.apiKey.length === 0) {
-      this.logger?.debug?.('Hydrogen disabled: missing GEMINI_API_KEY, using template fallback', {
-        operation: params.operation,
+    try {
+      const allowed = await this.budgetHook.canSpend({
+        ...(sessionId !== undefined ? { sessionId } : {}),
+        operation,
+        estimatedCalls: 1,
       });
-      return {
-        output: params.fallback(),
-        source: 'template',
-        cached: false,
-        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-      };
-    }
-
-    const sessionKey = this.resolveSessionKey(params.sessionId);
-
-    // 3. Check per-session call cap
-    if ((this.sessionCallCounts.get(sessionKey) ?? 0) >= this.maxCallsPerSession) {
-      this.logger?.warn('Hydrogen session cap reached, using template fallback', {
-        operation: params.operation,
-        sessionId: sessionKey,
-        maxCallsPerSession: this.maxCallsPerSession,
-      });
-      return {
-        output: params.fallback(),
-        source: 'template',
-        cached: false,
-        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-      };
-    }
-
-    // 4. Check external budget hook if provided
-    if (this.budgetHook !== undefined) {
-      try {
-        const allowed = await this.budgetHook.canSpend({
-          ...(params.sessionId !== undefined ? { sessionId: params.sessionId } : {}),
-          operation: params.operation,
-          estimatedCalls: 1,
+      if (!allowed) {
+        this.logger?.warn('Hydrogen budget denied, using template fallback', {
+          operation,
+          sessionId: sessionKey,
         });
-        if (!allowed) {
-          this.logger?.warn('Hydrogen budget denied, using template fallback', {
-            operation: params.operation,
-            sessionId: sessionKey,
-          });
-          return {
-            output: params.fallback(),
-            source: 'template',
-            cached: false,
-            latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-          };
-        }
-      } catch (err) {
-        this.logger?.warn('Hydrogen budgetHook.canSpend failed, using template fallback', {
-          operation: params.operation,
-          errorMessage: err instanceof Error ? err.message : 'unknown_error',
-        });
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
       }
-    }
-
-    // Re-check session cap after potential async budgetHook wait, then reserve call slot
-    if ((this.sessionCallCounts.get(sessionKey) ?? 0) >= this.maxCallsPerSession) {
-      this.logger?.warn('Hydrogen session cap reached, using template fallback', {
-        operation: params.operation,
-        sessionId: sessionKey,
-        maxCallsPerSession: this.maxCallsPerSession,
+      return allowed;
+    } catch (err) {
+      this.logger?.warn('Hydrogen budgetHook.canSpend failed, using template fallback', {
+        operation,
+        errorMessage: err instanceof Error ? err.message : 'unknown_error',
       });
-      return {
-        output: params.fallback(),
-        source: 'template',
-        cached: false,
-        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-      };
+      return false;
     }
-    this.incrementSessionCall(sessionKey);
+  }
 
-    // 5. Execute Gemini Interactions REST API request with AbortController timeout
+  private async requestValidatedOutput(
+    operation: 'brief' | 'po_rationale',
+    prompt: string,
+  ): Promise<{ output: HydrogenTextOutput; rawModelText: string } | undefined> {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       controller.abort();
@@ -858,7 +803,7 @@ export class HydrogenClient {
     try {
       const requestBody = {
         model: this.model,
-        input: params.prompt,
+        input: prompt,
         store: false,
         generation_config: {
           thinking_level: HYDROGEN_DEFAULT_THINKING_LEVEL,
@@ -883,16 +828,11 @@ export class HydrogenClient {
 
       if (!response.ok) {
         this.logger?.warn('Hydrogen upstream HTTP error, using template fallback', {
-          operation: params.operation,
+          operation,
           model: this.model,
           status: response.status,
         });
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
+        return undefined;
       }
 
       const rawBody = await response.text();
@@ -901,46 +841,30 @@ export class HydrogenClient {
         envelope = JSON.parse(rawBody);
       } catch {
         this.logger?.warn('Hydrogen response envelope invalid JSON, using template fallback', {
-          operation: params.operation,
+          operation,
           model: this.model,
         });
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
+        return undefined;
       }
 
       const rawModelText = extractInteractionsText(envelope);
       if (rawModelText === undefined) {
         this.logger?.warn('Hydrogen response missing model text, using template fallback', {
-          operation: params.operation,
+          operation,
           model: this.model,
         });
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
+        return undefined;
       }
 
-      const jsonText = stripMarkdownJsonFence(rawModelText);
       let parsedContent: unknown;
       try {
-        parsedContent = JSON.parse(jsonText);
+        parsedContent = JSON.parse(stripMarkdownJsonFence(rawModelText));
       } catch {
         this.logger?.warn('Hydrogen structured output invalid JSON, using template fallback', {
-          operation: params.operation,
+          operation,
           model: this.model,
         });
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
+        return undefined;
       }
 
       const validated = HydrogenTextOutputSchema.safeParse(parsedContent);
@@ -948,52 +872,15 @@ export class HydrogenClient {
         this.logger?.warn(
           'Hydrogen structured output failed schema validation, using template fallback',
           {
-            operation: params.operation,
+            operation,
             model: this.model,
             issueCount: validated.error.issues.length,
           },
         );
-        return {
-          output: params.fallback(),
-          source: 'template',
-          cached: false,
-          latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-        };
+        return undefined;
       }
 
-      this.setCached(params.cacheKey, validated.data);
-
-      if (this.budgetHook !== undefined) {
-        try {
-          await this.budgetHook.record({
-            ...(params.sessionId !== undefined ? { sessionId: params.sessionId } : {}),
-            operation: params.operation,
-            estimatedCalls: 1,
-            cached: false,
-            inputChars: params.prompt.length,
-            outputChars: rawModelText.length,
-          });
-        } catch (err) {
-          this.logger?.warn('Hydrogen budgetHook.record failed', {
-            operation: params.operation,
-            errorMessage: err instanceof Error ? err.message : 'unknown_error',
-          });
-        }
-      }
-
-      const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
-      this.logger?.info('Hydrogen structured text generated', {
-        operation: params.operation,
-        model: this.model,
-        latencyMs,
-      });
-
-      return {
-        output: validated.data,
-        source: 'gemini-4-hydrogen',
-        cached: false,
-        latencyMs,
-      };
+      return { output: validated.data, rawModelText };
     } catch (err) {
       const isAbort = err instanceof Error && err.name === 'AbortError';
       this.logger?.warn(
@@ -1001,20 +888,105 @@ export class HydrogenClient {
           ? 'Hydrogen request timed out, using template fallback'
           : 'Hydrogen request failed, using template fallback',
         {
-          operation: params.operation,
+          operation,
           model: this.model,
           errorName: err instanceof Error ? err.name : 'UnknownError',
         },
       );
-      return {
-        output: params.fallback(),
-        source: 'template',
-        cached: false,
-        latencyMs: Math.max(0, Math.round(performance.now() - startedAt)),
-      };
+      return undefined;
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  private async generateStructured(params: {
+    operation: 'brief' | 'po_rationale';
+    cacheKey: string;
+    prompt: string;
+    sessionId: string | undefined;
+    fallback: () => HydrogenTextOutput;
+  }): Promise<{
+    output: HydrogenTextOutput;
+    source: HydrogenSource;
+    cached: boolean;
+    latencyMs: number;
+  }> {
+    const startedAt = performance.now();
+
+    const cachedEntry = this.getCached(params.cacheKey);
+    if (cachedEntry !== undefined) {
+      return { output: cachedEntry, source: 'cached', cached: true, latencyMs: 0 };
+    }
+
+    if (this.apiKey.length === 0) {
+      this.logger?.debug?.('Hydrogen disabled: missing GEMINI_API_KEY, using template fallback', {
+        operation: params.operation,
+      });
+      return this.templateOutcome(params.fallback, startedAt);
+    }
+
+    const sessionKey = this.resolveSessionKey(params.sessionId);
+    const hasRemainingSessionCap = (): boolean => {
+      if ((this.sessionCallCounts.get(sessionKey) ?? 0) < this.maxCallsPerSession) {
+        return true;
+      }
+      this.logger?.warn('Hydrogen session cap reached, using template fallback', {
+        operation: params.operation,
+        sessionId: sessionKey,
+        maxCallsPerSession: this.maxCallsPerSession,
+      });
+      return false;
+    };
+
+    if (!hasRemainingSessionCap()) {
+      return this.templateOutcome(params.fallback, startedAt);
+    }
+    if (!(await this.canSpendBudget(params.operation, params.sessionId, sessionKey))) {
+      return this.templateOutcome(params.fallback, startedAt);
+    }
+    if (!hasRemainingSessionCap()) {
+      return this.templateOutcome(params.fallback, startedAt);
+    }
+    this.incrementSessionCall(sessionKey);
+
+    const result = await this.requestValidatedOutput(params.operation, params.prompt);
+    if (result === undefined) {
+      return this.templateOutcome(params.fallback, startedAt);
+    }
+
+    this.setCached(params.cacheKey, result.output);
+
+    if (this.budgetHook !== undefined) {
+      try {
+        await this.budgetHook.record({
+          ...(params.sessionId !== undefined ? { sessionId: params.sessionId } : {}),
+          operation: params.operation,
+          estimatedCalls: 1,
+          cached: false,
+          inputChars: params.prompt.length,
+          outputChars: result.rawModelText.length,
+        });
+      } catch (err) {
+        this.logger?.warn('Hydrogen budgetHook.record failed', {
+          operation: params.operation,
+          errorMessage: err instanceof Error ? err.message : 'unknown_error',
+        });
+      }
+    }
+
+    const latencyMs = Math.max(0, Math.round(performance.now() - startedAt));
+    this.logger?.info('Hydrogen structured text generated', {
+      operation: params.operation,
+      model: this.model,
+      latencyMs,
+    });
+
+    return {
+      output: result.output,
+      source: 'gemini-4-hydrogen',
+      cached: false,
+      latencyMs,
+    };
   }
 }
 
