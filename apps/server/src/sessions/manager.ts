@@ -62,7 +62,7 @@ export class SessionError extends Error {
     | 'DEMO_ONLY_COMMAND'
     | 'NOT_FOUND'
     | 'CONFLICT';
-  readonly status: number;
+  readonly status: 400 | 404 | 409 | 429;
 
   constructor(
     code:
@@ -73,7 +73,7 @@ export class SessionError extends Error {
       | 'NOT_FOUND'
       | 'CONFLICT',
     message: string,
-    status: number,
+    status: SessionError['status'],
   ) {
     super(message);
     this.name = 'SessionError';

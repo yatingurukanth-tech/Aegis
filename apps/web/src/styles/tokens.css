@@ -103,8 +103,8 @@ body {
 
 /* App Shell Layout: Header + 3-Column Main + Bottom Timeline */
 .app-shell {
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   min-block-size: 100dvh;
   gap: var(--gap-sm);
   padding: var(--gap-sm);
@@ -123,10 +123,16 @@ body {
 
 .app-main {
   display: grid;
+  flex: 1;
+  grid-template-rows: 1fr auto;
   grid-template-columns: minmax(250px, 285px) minmax(0, 1fr) minmax(370px, 430px);
   gap: var(--gap-sm);
   min-block-size: 0;
   min-inline-size: 0;
+}
+
+.app-timeline {
+  grid-column: 1 / -1;
 }
 
 .panel {
@@ -173,10 +179,6 @@ body {
 }
 
 @media (max-width: 1080px) {
-  .app-shell {
-    grid-template-rows: auto auto 1fr;
-  }
-
   .mobile-nav-tabs {
     display: flex;
     gap: var(--gap-xs);
@@ -192,7 +194,7 @@ body {
   }
 
   .app-main {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template: 1fr / minmax(0, 1fr);
   }
 
   .mobile-hidden {

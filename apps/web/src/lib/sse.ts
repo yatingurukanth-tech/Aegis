@@ -36,6 +36,7 @@ export class SseClient {
   }
 
   public start(): void {
+    if (this.controller || this.retryTimer !== null) return;
     this.closed = false;
     void this.connect();
   }
@@ -57,6 +58,7 @@ export class SseClient {
     this.opts.onStateChange?.(this.attempt === 0 ? 'connecting' : 'reconnecting');
 
     const ctrl = new AbortController();
+    const isAborted = () => ctrl.signal.aborted;
     this.controller = ctrl;
     const fetchFn = this.opts.fetchImpl ?? fetch;
 
@@ -74,9 +76,11 @@ export class SseClient {
         signal: ctrl.signal,
       });
 
+      if (isAborted()) return;
+
       if (response.status === 404) {
-        this.opts.onStateChange?.('error');
         this.closed = true;
+        this.opts.onStateChange?.('error');
         this.opts.onSessionNotFound?.();
         return;
       }
@@ -89,16 +93,19 @@ export class SseClient {
       this.attempt = 0;
       this.opts.onStateChange?.('connected');
 
-      await this.readStream(response.body);
-      this.scheduleReconnect();
+      await this.readStream(response.body, ctrl.signal);
+      if (!isAborted()) this.scheduleReconnect();
     } catch (err) {
-      if (this.closed) return;
+      if (isAborted() || this.closed) return;
       if (err instanceof DOMException && err.name === 'AbortError') return;
       this.scheduleReconnect();
+    } finally {
+      if (this.controller === ctrl) this.controller = null;
     }
   }
 
-  private async readStream(body: ReadableStream<Uint8Array>): Promise<void> {
+  private async readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<void> {
+    const isAborted = () => signal.aborted;
     const reader = body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -126,13 +133,13 @@ export class SseClient {
     };
 
     try {
-      while (!this.closed) {
+      while (!isAborted()) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || isAborted()) break;
         buffer += decoder.decode(value, { stream: true });
 
         let newlineIdx = buffer.indexOf('\n');
-        while (newlineIdx !== -1) {
+        while (newlineIdx !== -1 && !isAborted()) {
           const rawLine = buffer.slice(0, newlineIdx);
           buffer = buffer.slice(newlineIdx + 1);
           const line = rawLine.endsWith('\r') ? rawLine.slice(0, -1) : rawLine;

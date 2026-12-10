@@ -74,11 +74,7 @@ export function App() {
         ))}
       </nav>
 
-      <main
-        id="main-content"
-        className={`app-main${activeMobileTab === 'timeline' ? ' mobile-hidden' : ''}`}
-        tabIndex={-1}
-      >
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <div className={activeMobileTab === 'swarm' ? '' : 'mobile-hidden'}>
           <SwarmPanel />
         </div>
@@ -94,11 +90,10 @@ export function App() {
         <div className={activeMobileTab === 'dispatch' ? '' : 'mobile-hidden'}>
           <DispatchBoard />
         </div>
+        <div className={`app-timeline${activeMobileTab === 'timeline' ? '' : ' mobile-hidden'}`}>
+          <TimelinePanel />
+        </div>
       </main>
-
-      <div className={activeMobileTab === 'timeline' ? '' : 'mobile-hidden'}>
-        <TimelinePanel />
-      </div>
 
       <OverrideDrawer />
       <DecisionModal />

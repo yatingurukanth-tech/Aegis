@@ -7,6 +7,7 @@ import {
 } from '../lib/mockSse.js';
 import { normalizeSituationBrief, normalizeWorldSnapshot } from '../lib/normalizeSnapshot.js';
 import { SseClient } from '../lib/sse.js';
+import { applyOfflineCommand } from './offlineCommands.js';
 import type {
   AgentEvent,
   AppConfig,
@@ -73,11 +74,15 @@ const DEFAULT_BUDGET: BudgetSnapshot = {
   sessionCallsCap: 400,
 };
 
-let activeSse: SseClient | null = null;
-let mockTimer: ReturnType<typeof setInterval> | null = null;
-let snapshotRefreshInFlight = false;
+interface SessionTransport {
+  controller: AbortController;
+  stream?: SseClient;
+  offlineTimer?: ReturnType<typeof setInterval>;
+}
 
-const SNAPSHOT_SYNC_EVENTS = new Set([
+let activeTransport: SessionTransport | null = null;
+
+const SNAPSHOT_SYNC_EVENTS = new Set<AgentEvent['type']>([
   'hazard.activated',
   'hazard.cleared',
   'order.requested',
@@ -86,22 +91,29 @@ const SNAPSHOT_SYNC_EVENTS = new Set([
   'route.replanned',
   'vehicle.assigned',
   'vehicle.held',
+  'vehicle.resumed',
   'dispatch.released',
-  'dispatch.delivered',
+  'delivery.completed',
   'override.requested',
   'override.resolved',
   'brief.generated',
 ]);
 
 function stopActiveTransport(): void {
-  if (activeSse) {
-    activeSse.close();
-    activeSse = null;
-  }
-  if (mockTimer !== null) {
-    clearInterval(mockTimer);
-    mockTimer = null;
-  }
+  const previous = activeTransport;
+  activeTransport = null;
+  previous?.controller.abort();
+  previous?.stream?.close();
+  if (previous?.offlineTimer !== undefined) clearInterval(previous.offlineTimer);
+}
+
+function sessionUrl(sessionId: string, endpoint: string): string {
+  return `/api/sessions/${encodeURIComponent(sessionId)}/${endpoint}`;
+}
+
+async function readApiError(response: Response, fallback: string): Promise<string> {
+  const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
+  return body?.error?.message ?? `${fallback} (${String(response.status)})`;
 }
 
 export const useSwarmStore = create<SwarmState>((set, get) => ({
@@ -190,13 +202,9 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
           ...state.snapshot,
           simTime: tick.simTime,
           running:
-            tick.paused !== undefined
-              ? !tick.paused
-              : (tick.running ?? state.snapshot.running),
+            tick.paused !== undefined ? !tick.paused : (tick.running ?? state.snapshot.running),
           speed: tick.speed ?? state.snapshot.speed,
-          ...(tick.stormPhase !== undefined
-            ? { stormPhase: tick.stormPhase }
-            : {}),
+          ...(tick.stormPhase !== undefined ? { stormPhase: tick.stormPhase } : {}),
           zoneStates: nextZones,
           vehicles: nextVehicles,
         },
@@ -222,122 +230,143 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
 
   initSession: async (mode, scenarioIdArg) => {
     stopActiveTransport();
+    const transport: SessionTransport = { controller: new AbortController() };
+    activeTransport = transport;
+    const { signal } = transport.controller;
+    const isCurrent = () => activeTransport === transport;
     const scenarioId = scenarioIdArg ?? get().scenarioId;
     set({
       mode,
       scenarioId,
       connectionState: 'connecting',
+      usingMock: false,
+      sessionId: null,
+      snapshot: null,
+      events: [],
+      budget: DEFAULT_BUDGET,
+      selectedEntity: null,
+      inspectedDecisionId: null,
+      briefLoading: false,
       lastError: null,
     });
 
+    // Fetch config before creating a session so a cancelled mount never
+    // unnecessarily allocates a server session.
     try {
-      const cfgRes = await fetch('/api/config');
+      const cfgRes = await fetch('/api/config', { signal });
       if (cfgRes.ok) {
-        const cfg = (await cfgRes.json()) as AppConfig;
-        set({ config: cfg });
+        const config = (await cfgRes.json()) as AppConfig;
+        if (isCurrent()) set({ config });
       }
     } catch {
-      // Keep default config in mock/offline mode
+      // Keep default config if the service is unavailable.
     }
+    if (!isCurrent()) return;
 
     try {
       const res = await fetch('/api/sessions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mode, scenarioId }),
+        signal,
       });
+      if (!res.ok) throw new Error(await readApiError(res, 'Session creation failed'));
 
-      if (!res.ok) {
-        throw new Error(`Session creation failed (${String(res.status)})`);
-      }
+      const { sessionId, snapshot } = (await res.json()) as {
+        sessionId: string;
+        snapshot?: WorldSnapshot;
+      };
+      if (!isCurrent()) return;
+      if (snapshot) get().applySnapshot(snapshot);
+      set({ sessionId });
 
-      const data = (await res.json()) as { sessionId: string; snapshot?: WorldSnapshot };
-      const sessionId = data.sessionId;
-      if (data.snapshot) {
-        get().applySnapshot(data.snapshot);
-      }
-      set({ sessionId, usingMock: false });
-
-      try {
-        const budgetRes = await fetch('/api/budget');
-        if (budgetRes.ok) {
-          const b = (await budgetRes.json()) as BudgetSnapshot;
-          get().applyBudget(b);
-        }
-      } catch {
-        // Budget will arrive via SSE budget event
-      }
-
-      const sse = new SseClient({
-        url: `/api/sessions/${encodeURIComponent(sessionId)}/stream`,
-        onStateChange: (connectionState) => {
-          set({ connectionState });
-        },
-        onSessionNotFound: () => {
-          void get().recreateSession();
-        },
-        onMessage: (msg) => {
-          try {
-            if (msg.event === 'snapshot') {
-              const snap = JSON.parse(msg.data) as WorldSnapshot;
-              get().applySnapshot(snap);
-            } else if (msg.event === 'tick') {
-              const tick = JSON.parse(msg.data) as SseTickPayload;
-              get().applyTick(tick);
-            } else if (msg.event === 'agent_event') {
-              const evt = JSON.parse(msg.data) as AgentEvent;
-              get().applyAgentEvent(evt);
-              if (
-                SNAPSHOT_SYNC_EVENTS.has(evt.type) &&
-                !get().usingMock &&
-                !snapshotRefreshInFlight
-              ) {
-                const sid = get().sessionId;
-                if (sid) {
-                  snapshotRefreshInFlight = true;
-                  void fetch(`/api/sessions/${encodeURIComponent(sid)}/snapshot`)
-                    .then(async (snapRes) => {
-                      if (snapRes.ok && get().sessionId === sid) {
-                        const fresh = (await snapRes.json()) as WorldSnapshot;
-                        get().applySnapshot(fresh);
-                      }
-                    })
-                    .catch(() => {
-                      // Non-fatal; next tick/snapshot will sync
-                    })
-                    .finally(() => {
-                      snapshotRefreshInFlight = false;
-                    });
+      let snapshotSequence = -1;
+      let refreshPending = false;
+      let refreshing = false;
+      const refreshSnapshot = async (): Promise<void> => {
+        refreshPending = true;
+        if (refreshing) return;
+        refreshing = true;
+        try {
+          // Changes that arrive during a fetch require one more snapshot.
+          while (refreshPending && isCurrent()) {
+            refreshPending = false;
+            try {
+              const requestedAtSequence = snapshotSequence;
+              const res = await fetch(sessionUrl(sessionId, 'snapshot'), { signal });
+              if (res.ok) {
+                const fresh = (await res.json()) as WorldSnapshot;
+                if (isCurrent() && snapshotSequence === requestedAtSequence) {
+                  get().applySnapshot(fresh);
                 }
               }
-            } else if (msg.event === 'budget') {
-              const b = JSON.parse(msg.data) as BudgetSnapshot;
-              get().applyBudget(b);
+            } catch {
+              // A later refresh or reconnect can restore the snapshot.
+            }
+          }
+        } finally {
+          refreshing = false;
+        }
+      };
+
+      try {
+        const budgetRes = await fetch('/api/budget', { signal });
+        if (budgetRes.ok) {
+          const budget = (await budgetRes.json()) as BudgetSnapshot;
+          if (isCurrent()) get().applyBudget(budget);
+        }
+      } catch {
+        // Budget will arrive via SSE.
+      }
+      if (!isCurrent()) return;
+
+      transport.stream = new SseClient({
+        url: sessionUrl(sessionId, 'stream'),
+        onStateChange: (connectionState) => {
+          if (isCurrent()) set({ connectionState });
+        },
+        onSessionNotFound: () => {
+          if (isCurrent()) void get().recreateSession();
+        },
+        onMessage: (msg) => {
+          if (!isCurrent()) return;
+          try {
+            const sequence = msg.id ? Number(msg.id) : Number.NaN;
+            // The server sends current state before replaying missed frames.
+            // Keep replayed history, but never apply older state over it.
+            const replayed = sequence <= snapshotSequence;
+            if (msg.event === 'snapshot' && !replayed) {
+              get().applySnapshot(JSON.parse(msg.data) as WorldSnapshot);
+              snapshotSequence = Number.isFinite(sequence) ? sequence : -1;
+            } else if (msg.event === 'tick' && !replayed) {
+              get().applyTick(JSON.parse(msg.data) as SseTickPayload);
+            } else if (msg.event === 'agent_event') {
+              const event = JSON.parse(msg.data) as AgentEvent;
+              get().applyAgentEvent(event);
+              if (!replayed && SNAPSHOT_SYNC_EVENTS.has(event.type)) void refreshSnapshot();
+            } else if (msg.event === 'budget' && !replayed) {
+              get().applyBudget(JSON.parse(msg.data) as BudgetSnapshot);
             }
           } catch {
-            // Ignore malformed SSE JSON payload
+            // Ignore malformed SSE frames.
           }
         },
       });
-      activeSse = sse;
-      sse.start();
+      transport.stream.start();
     } catch {
-      // Fallback to mock SSE stream so UI is fully operable before SERVER P27
-      const mockSnap = createMockSnapshot(mode, scenarioId);
-      const mockEvts = createMockEvents(mode);
+      if (!isCurrent()) return;
+      const snapshot = createMockSnapshot(mode, scenarioId);
       set({
         usingMock: true,
         connectionState: 'connected',
-        snapshot: mockSnap,
-        events: mockEvts,
-        budget: createMockBudget(mockSnap),
-        sessionId: mockSnap.sessionId,
+        snapshot,
+        events: createMockEvents(mode),
+        budget: createMockBudget(snapshot),
+        sessionId: snapshot.sessionId,
       });
-
-      mockTimer = setInterval(() => {
-        const curr = get().snapshot;
-        if (!curr || !curr.running) return;
-        get().applyTick(createMockTick(curr, 1));
+      transport.offlineTimer = setInterval(() => {
+        const current = get().snapshot;
+        if (current?.running) get().applyTick(createMockTick(current, 1));
       }, 500);
     }
   },
@@ -349,151 +378,62 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
 
   sendCommand: async (cmd) => {
     const { usingMock, sessionId, snapshot, mode } = get();
-    if (mode === 'live' && (cmd.type === 'pause' || cmd.type === 'resume' || cmd.type === 'speed' || cmd.type === 'reset' || cmd.type === 'set_rain' || cmd.type === 'inject_hazard' || cmd.type === 'clear_hazard')) {
+    if (
+      mode === 'live' &&
+      (cmd.type === 'pause' ||
+        cmd.type === 'resume' ||
+        cmd.type === 'speed' ||
+        cmd.type === 'reset' ||
+        cmd.type === 'set_rain' ||
+        cmd.type === 'inject_hazard' ||
+        cmd.type === 'clear_hazard')
+    ) {
       set({ lastError: `Command "${cmd.type}" is disabled in Live mode.` });
       return;
     }
 
     if (usingMock || !sessionId) {
       if (!snapshot) return;
-      if (cmd.type === 'pause') {
-        set({ snapshot: { ...snapshot, running: false } });
-      } else if (cmd.type === 'resume') {
-        set({ snapshot: { ...snapshot, running: true } });
-      } else if (cmd.type === 'speed') {
-        set({ snapshot: { ...snapshot, speed: cmd.speed } });
-      } else if (cmd.type === 'reset') {
-        const fresh = createMockSnapshot(mode, cmd.scenarioId ?? snapshot.scenarioId);
-        set({ snapshot: fresh, events: createMockEvents(mode), budget: fresh.budget });
-      } else if (cmd.type === 'set_rain') {
-        const nextStates = { ...snapshot.zoneStates };
-        for (const [k, zs] of Object.entries(nextStates)) {
-          nextStates[k] = { ...zs, rainMmH: cmd.rainMmH };
-        }
-        set({ snapshot: { ...snapshot, zoneStates: nextStates } });
-      } else if (cmd.type === 'inject_hazard') {
-        const target = snapshot.zones.find((z) => z.id === cmd.zoneId);
-        if (target) {
-          const level = cmd.level ?? 3;
-          const nextHazards = [
-            ...snapshot.hazards.filter((h) => h.zoneId !== cmd.zoneId),
-            {
-              id: `haz-${cmd.zoneId}-${String(Date.now())}`,
-              zoneId: cmd.zoneId,
-              polygon: target.polygon,
-              level,
-              activatedSim: snapshot.simTime,
-            },
-          ];
-          const existingState = snapshot.zoneStates[cmd.zoneId];
-          const nextStates = existingState
-            ? {
-                ...snapshot.zoneStates,
-                [cmd.zoneId]: { ...existingState, danger: level, closure: true },
-              }
-            : snapshot.zoneStates;
-          set({ snapshot: { ...snapshot, hazards: nextHazards, zoneStates: nextStates } });
-          get().applyAgentEvent({
-            id: `evt-inj-${String(Date.now())}`,
-            seq: get().events.length + 1,
-            simTime: snapshot.simTime,
-            agent: 'sentinel',
-            type: 'hazard.activated',
-            summary: `Manual hazard injected at ${target.name} (Level ${String(level)}).`,
-            payload: { zoneId: cmd.zoneId, level },
-          });
-        }
-      } else if (cmd.type === 'clear_hazard') {
-        const nextHazards = snapshot.hazards.filter((h) => h.zoneId !== cmd.zoneId);
-        const existingState = snapshot.zoneStates[cmd.zoneId];
-        const nextStates = existingState
-          ? {
-              ...snapshot.zoneStates,
-              [cmd.zoneId]: { ...existingState, danger: 0 as const, closure: false },
-            }
-          : snapshot.zoneStates;
-        set({ snapshot: { ...snapshot, hazards: nextHazards, zoneStates: nextStates } });
-      } else if (cmd.type === 'create_request') {
-        const newReq = {
-          id: `req-${String(Date.now())}`,
-          campId: cmd.campId,
-          items: cmd.items,
-          priority: cmd.priority,
-          ...(cmd.note ? { note: cmd.note } : {}),
-          createdSim: snapshot.simTime,
-          status: 'planned' as const,
-        };
-        set({ snapshot: { ...snapshot, requests: [newReq, ...snapshot.requests] } });
-        get().applyAgentEvent({
-          id: `evt-req-${String(Date.now())}`,
-          seq: get().events.length + 1,
-          simTime: snapshot.simTime,
-          agent: 'broker',
-          type: 'order.requested',
-          summary: `Relief request ${newReq.id} queued for ${cmd.campId} (${cmd.priority}).`,
-          payload: { requestId: newReq.id, campId: cmd.campId },
-        });
-      } else {
-        // resolve_override
-        const nextOverrides = snapshot.overrides.map((o) =>
-          o.id === cmd.overrideId
-            ? { ...o, status: cmd.resolution, resolvedBy: get().role }
-            : o,
-        );
-        const nextVehicles = snapshot.vehicles.map((v) =>
-          v.state === 'holding' && cmd.resolution === 'approved'
-            ? { ...v, state: 'enroute' as const }
-            : v,
-        );
-        set({ snapshot: { ...snapshot, overrides: nextOverrides, vehicles: nextVehicles } });
-        get().applyAgentEvent({
-          id: `evt-ovr-${String(Date.now())}`,
-          seq: get().events.length + 1,
-          simTime: snapshot.simTime,
-          agent: 'commander',
-          type: 'override.resolved',
-          summary: `Override ${cmd.overrideId} ${cmd.resolution} by ${get().role}.`,
-          payload: { overrideId: cmd.overrideId, resolution: cmd.resolution },
-        });
-      }
+      applyOfflineCommand(cmd, snapshot, get(), set);
       return;
     }
 
+    const transport = activeTransport;
+    const isCurrent = () => transport === activeTransport && get().sessionId === sessionId;
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/commands`, {
+      const res = await fetch(sessionUrl(sessionId, 'commands'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cmd),
+        signal: transport?.controller.signal,
       });
+      if (!isCurrent()) return;
       if (res.status === 404) {
         await get().recreateSession();
         return;
       }
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as {
-          error?: { message?: string };
-        };
-        set({ lastError: errBody.error?.message ?? `Command failed (${String(res.status)})` });
+        const lastError = await readApiError(res, 'Command failed');
+        if (isCurrent()) set({ lastError });
         return;
       }
-      const cmdBody = (await res.json().catch(() => null)) as
-        | { snapshot?: WorldSnapshot }
-        | WorldSnapshot
-        | null;
-      if (cmdBody && typeof cmdBody === 'object') {
-        const maybeSnap = 'snapshot' in cmdBody ? cmdBody.snapshot : cmdBody;
-        if (maybeSnap && typeof maybeSnap === 'object' && 'sessionId' in maybeSnap) {
-          get().applySnapshot(maybeSnap);
-        }
+      const body = (await res.json().catch(() => null)) as
+        { snapshot?: WorldSnapshot } | WorldSnapshot | null;
+      const snapshot =
+        body && typeof body === 'object' && 'snapshot' in body ? body.snapshot : body;
+      if (isCurrent() && snapshot && typeof snapshot === 'object' && 'sessionId' in snapshot) {
+        get().applySnapshot(snapshot);
       }
     } catch (err) {
-      set({ lastError: err instanceof Error ? err.message : 'Network error sending command' });
+      if (isCurrent()) {
+        set({ lastError: err instanceof Error ? err.message : 'Network error sending command' });
+      }
     }
   },
 
   generateBrief: async () => {
     const { usingMock, sessionId, snapshot } = get();
-    if (!snapshot) return;
+    if (!snapshot || get().briefLoading) return;
     set({ briefLoading: true, lastError: null });
 
     if (usingMock || !sessionId) {
@@ -512,29 +452,36 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
       return;
     }
 
+    const transport = activeTransport;
+    const isCurrent = () => transport === activeTransport && get().sessionId === sessionId;
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}/brief`);
+      const res = await fetch(sessionUrl(sessionId, 'brief'), {
+        signal: transport?.controller.signal,
+      });
+      if (!isCurrent()) return;
       if (res.status === 404) {
         await get().recreateSession();
         return;
       }
       if (!res.ok) {
-        const errBody = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-        set({ lastError: errBody.error?.message ?? `Brief generation failed (${String(res.status)})` });
+        const lastError = await readApiError(res, 'Brief generation failed');
+        if (isCurrent()) set({ lastError });
         return;
       }
       const rawBrief: unknown = await res.json();
       const curr = get().snapshot;
-      if (curr) {
+      if (isCurrent() && curr) {
         const normalizedBrief = normalizeSituationBrief(rawBrief, curr.simTime);
         if (normalizedBrief) {
           set({ snapshot: { ...curr, brief: normalizedBrief } });
         }
       }
     } catch (err) {
-      set({ lastError: err instanceof Error ? err.message : 'Network error generating brief' });
+      if (isCurrent()) {
+        set({ lastError: err instanceof Error ? err.message : 'Network error generating brief' });
+      }
     } finally {
-      set({ briefLoading: false });
+      if (isCurrent()) set({ briefLoading: false });
     }
   },
 
