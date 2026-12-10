@@ -1,8 +1,22 @@
 # AEGIS SWARM
 
-**Autonomous Emergency Response & Supply Chain Logistics Swarm** for Hyderabad flash-flood response (PromptWars × NIAT_KKH).
+**Autonomous Emergency Response & Supply Chain Logistics Swarm** for Hyderabad disaster relief (`PromptWars × NIAT_KKH`).
 
-AEGIS SWARM addresses the _Autonomous Emergency Response & Supply Chain Logistics Swarm_ challenge: during a severe Hyderabad monsoon event, four specialized AI agents coordinate end-to-end disaster logistics—detecting dynamic road closures across Musi River corridors and underpasses, splitting relief purchase orders when depot stock runs short, rerouting supply convoys around active flood hazards, and escalating uncertain or high-stakes calls to a human-in-the-loop Override Queue.
+During floods, natural disasters, damaged infrastructure, and major supply disruptions, AEGIS SWARM autonomously coordinates end-to-end relief logistics across Hyderabad:
+- **Continuous Monitoring:** Polls live weather and GloFAS river discharge (`Open-Meteo`) alongside continuous vehicle GPS telemetry and corridor hazard states.
+- **Regional Supplier Discovery & Split Allocation:** Queries real-time availability across regional suppliers and relief depots, automatically splitting purchase orders when a primary supplier suffers a disruption or stock shortage.
+- **Safe-Route Navigation Around Affected Areas:** Evaluates active delivery polylines against flood and damaged-infrastructure polygons in real time, computing bypass detours via Google Routes API / OSRM when corridors are compromised.
+- **Collaborative Multi-Agent Swarm:** Four specialized AI agents coordinate relief orders and deliveries over a typed event bus (`agent.handoff`), governed by a 4-tier Cloudflare Clef + Gemini decision ladder and a fail-safe **Human Override Queue**.
+
+## Problem Statement Alignment Matrix
+
+| Challenge Requirement | Implementation in AEGIS SWARM | Primary Modules |
+| :--- | :--- | :--- |
+| **Continuous monitoring of weather conditions & vehicle locations** | Scheduled Open-Meteo weather/river polling (`/live`) + deterministic storm progression (`/demo`) paired with continuous tick-based fleet GPS telemetry (`weather.updated`, `tick`). | `packages/core` (weather rules, vehicle motion), `apps/server` (Open-Meteo provider, `SessionManager`) |
+| **Identify available supplies from regional suppliers** | Multi-supplier & depot inventory ledger tracking available essential supplies (medical kits, potable water, food rations, power units) with feasibility filtering and cross-supplier split-order optimization. | `packages/core` (`Supply & Inventory Broker`, inventory ledger), `data/` (supplier & depot seeds) |
+| **Determine safe delivery routes around affected areas** | Deterministic polyline-vs-hazard polygon intersection (`Polyline ∩ inflated-hazard`), bypass waypoint search, and alternative route computation around flooded roads and damaged infrastructure. | `packages/core` (`Safe-Route Navigator`, geo math), `apps/server` (Google Routes API / OSRM provider) |
+| **Autonomously coordinate relief orders & deliveries** | End-to-end relief order lifecycle (`pending` → `planned` / `held` → `dispatched` → `delivered`) with vehicle assignment, live in-transit rerouting, and event logging. | `packages/core` (`Dispatch Commander`), `apps/server` (`SessionManager`, `MemoryStore` / `PERSISTENCE=firestore` hook) |
+| **Collaborative network of specialized AI agents** | Typed cross-agent event handoffs (`agent.handoff`) logged to the Mission Control Handoff Ledger, backed by Clef (`clef-flash` → `clef`) + `gemini-4-hydrogen` and human escalation for `< 0.70` confidence. | `packages/core` (4-agent swarm), `apps/server` (Decision Engine `decide()`), `apps/web` (Mission Control) |
 
 ---
 
