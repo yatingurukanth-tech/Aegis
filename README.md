@@ -109,4 +109,4 @@ npm run dev
 ```
 
 - **Attribution:** [Weather data by Open-Meteo.com](https://open-meteo.com/) ([CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
-- **Documentation:** [Architecture Decision Records](docs/ADR.md) · [API Facts & Probes](docs/API_FACTS.md) · [Deployment Guide](docs/DEPLOY.md) · [Accessibility Audit](docs/a11y-report.md)
+- **Documentation:** [Architecture Decision Records](docs/ADR.md) · [API Facts & Probes](docs/API_FACTS.md) · [Deployment Guide](docs/DEPLOY.md) · [Accessibility Audit](docs/a11y-report.md) · [Verification & Test Report](docs/VERIFICATION.md)
