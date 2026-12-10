@@ -113,15 +113,16 @@ function releaseLock() {
   }
 }
 
-function runGit(args, inherit = false) {
+function runGit(args, inherit = false, extraEnv = undefined) {
+  const env = extraEnv ? { ...process.env, ...extraEnv } : process.env;
   if (inherit) {
-    const res = spawnSync('git', args, { stdio: 'inherit' });
+    const res = spawnSync('git', args, { stdio: 'inherit', env });
     if (res.status !== 0) {
       throw new Error(`git ${args.join(' ')} failed with exit ${res.status ?? 1}`);
     }
     return '';
   }
-  return execFileSync('git', args, { encoding: 'utf8' });
+  return execFileSync('git', args, { encoding: 'utf8', env });
 }
 
 function runShellCommand(cmd, args) {
@@ -265,7 +266,10 @@ async function main() {
       return;
     }
 
-    runGit(['push', '-u', 'origin', 'main'], true);
+    runGit(['push', '-u', 'origin', 'main'], true, {
+      GIT_TERMINAL_PROMPT: '0',
+      GCM_INTERACTIVE: 'never',
+    });
     process.stdout.write(`[agent-push] Pushed ${commitMsg} to origin/main.\n`);
   } finally {
     releaseLock();
