@@ -89,7 +89,7 @@ describe('seed data integrity', () => {
     expect(central).toBeDefined();
     expect(central?.stock.water_l).toBeLessThan(2000);
 
-    const dataDir = resolve(process.cwd(), 'data');
+    const dataDir = resolve(import.meta.dirname, '../../../data');
     const zonesJson: unknown = JSON.parse(readFileSync(resolve(dataDir, 'zones.json'), 'utf8'));
     const depotsJson: unknown = JSON.parse(readFileSync(resolve(dataDir, 'depots.json'), 'utf8'));
     const campsJson: unknown = JSON.parse(readFileSync(resolve(dataDir, 'camps.json'), 'utf8'));

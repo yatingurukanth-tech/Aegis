@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { ProviderError } from '../src/infra/index.js';
 import { ClefClient } from '../src/providers/clef.js';
@@ -17,7 +17,9 @@ interface OpenMeteoFixture {
 }
 
 function loadOpenMeteoFixture(): OpenMeteoFixture {
-  const path = resolve(process.cwd(), '../../packages/core/test/fixtures/openmeteo-sample.json');
+  const path = fileURLToPath(
+    new URL('../../../packages/core/test/fixtures/openmeteo-sample.json', import.meta.url),
+  );
   return JSON.parse(readFileSync(path, 'utf8')) as OpenMeteoFixture;
 }
 

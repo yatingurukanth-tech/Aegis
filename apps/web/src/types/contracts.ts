@@ -260,6 +260,7 @@ export interface SseTickPayload {
   running?: boolean;
   paused?: boolean;
   speed?: 1 | 2 | 4;
+  stormPhase?: 'calm' | 'building' | 'peak' | 'receding';
   vehicles: Array<{
     id: string;
     lat: number;

@@ -345,7 +345,7 @@ export class MessageBus {
     try {
       while (this.pendingQueue.length > 0) {
         const event = this.pendingQueue.shift();
-        if (event === undefined) continue;
+        if (event === undefined || event.type === 'agent.error') continue;
 
         for (const agent of this.agents) {
           if (!agent.onEvent) continue;

@@ -73,6 +73,23 @@ const DEFAULT_BUDGET: BudgetSnapshot = {
 
 let activeSse: SseClient | null = null;
 let mockTimer: ReturnType<typeof setInterval> | null = null;
+let snapshotRefreshInFlight = false;
+
+const SNAPSHOT_SYNC_EVENTS = new Set([
+  'hazard.activated',
+  'hazard.cleared',
+  'order.requested',
+  'order.planned',
+  'route.blocked',
+  'route.replanned',
+  'vehicle.assigned',
+  'vehicle.held',
+  'dispatch.released',
+  'dispatch.delivered',
+  'override.requested',
+  'override.resolved',
+  'brief.generated',
+]);
 
 function stopActiveTransport(): void {
   if (activeSse) {
@@ -174,6 +191,9 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
               ? !tick.paused
               : (tick.running ?? state.snapshot.running),
           speed: tick.speed ?? state.snapshot.speed,
+          ...(tick.stormPhase !== undefined
+            ? { stormPhase: tick.stormPhase }
+            : {}),
           zoneStates: nextZones,
           vehicles: nextVehicles,
         },
@@ -264,6 +284,29 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
             } else if (msg.event === 'agent_event') {
               const evt = JSON.parse(msg.data) as AgentEvent;
               get().applyAgentEvent(evt);
+              if (
+                SNAPSHOT_SYNC_EVENTS.has(evt.type) &&
+                !get().usingMock &&
+                !snapshotRefreshInFlight
+              ) {
+                const sid = get().sessionId;
+                if (sid) {
+                  snapshotRefreshInFlight = true;
+                  void fetch(`/api/sessions/${encodeURIComponent(sid)}/snapshot`)
+                    .then(async (snapRes) => {
+                      if (snapRes.ok && get().sessionId === sid) {
+                        const fresh = (await snapRes.json()) as WorldSnapshot;
+                        get().applySnapshot(fresh);
+                      }
+                    })
+                    .catch(() => {
+                      // Non-fatal; next tick/snapshot will sync
+                    })
+                    .finally(() => {
+                      snapshotRefreshInFlight = false;
+                    });
+                }
+              }
             } else if (msg.event === 'budget') {
               const b = JSON.parse(msg.data) as BudgetSnapshot;
               get().applyBudget(b);
@@ -428,6 +471,17 @@ export const useSwarmStore = create<SwarmState>((set, get) => ({
           error?: { message?: string };
         };
         set({ lastError: errBody.error?.message ?? `Command failed (${String(res.status)})` });
+        return;
+      }
+      const cmdBody = (await res.json().catch(() => null)) as
+        | { snapshot?: WorldSnapshot }
+        | WorldSnapshot
+        | null;
+      if (cmdBody && typeof cmdBody === 'object') {
+        const maybeSnap = 'snapshot' in cmdBody ? cmdBody.snapshot : cmdBody;
+        if (maybeSnap && typeof maybeSnap === 'object' && 'sessionId' in maybeSnap) {
+          get().applySnapshot(maybeSnap);
+        }
       }
     } catch (err) {
       set({ lastError: err instanceof Error ? err.message : 'Network error sending command' });

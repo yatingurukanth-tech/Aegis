@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
+import { HeaderBar } from '../src/components/HeaderBar.js';
 import { createMockEvents, createMockSnapshot } from '../src/lib/mockSse.js';
 import { normalizeWorldSnapshot } from '../src/lib/normalizeSnapshot.js';
 import { useSwarmStore } from '../src/store/useSwarmStore.js';
@@ -125,5 +126,104 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
     expect(normalized.vehicles.length).toBe(base.vehicles.length);
     expect(normalized.weatherCells[0]?.rainMmH).toBe(25);
     expect(normalized.weatherCells[0]?.stale).toBe(true);
+  });
+
+  it('renders /live mode with honest scope label and attribution', () => {
+    const snap = createMockSnapshot('live');
+    useSwarmStore.setState({
+      mode: 'live',
+      usingMock: false,
+      connectionState: 'connected',
+      snapshot: snap,
+      events: createMockEvents('live'),
+      budget: snap.budget,
+      sessionId: snap.sessionId,
+      role: 'commander',
+      lastError: null,
+    });
+
+    const html = renderToStaticMarkup(
+      createElement(HeaderBar, { mode: 'live', onModeChange: () => {} }),
+    );
+    expect(html).toContain('aria-pressed="true">/live</button>');
+    expect(html).toContain('aria-label="Play simulation"');
+    expect(html).toContain('disabled=""');
+    expect(html).toContain('Real Open-Meteo');
+  });
+
+  it('wires live /api/config, /api/sessions, /commands, /stream and recreates on 404', async () => {
+    const originalFetch = globalThis.fetch;
+    let sessionCount = 0;
+    const calls: string[] = [];
+
+    const mockFetch: typeof fetch = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+        const url =
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.toString()
+              : input.url;
+        calls.push(`${init?.method ?? 'GET'} ${url}`);
+
+      if (url === '/api/config') {
+        return Promise.resolve(
+          new Response(JSON.stringify({ mapProvider: 'leaflet', modes: ['demo', 'live'] }), {
+            status: 200,
+          }),
+        );
+      }
+      if (url === '/api/sessions' && init?.method === 'POST') {
+        sessionCount += 1;
+        const sid = `live-s${String(sessionCount)}`;
+        const snap = { ...createMockSnapshot('demo', 'cloudburst'), sessionId: sid };
+        return Promise.resolve(
+          new Response(JSON.stringify({ sessionId: sid, snapshot: snap }), { status: 201 }),
+        );
+      }
+      if (url === '/api/budget') {
+        return Promise.resolve(
+          new Response(JSON.stringify(createMockSnapshot('demo').budget), { status: 200 }),
+        );
+      }
+      if (url.endsWith('/stream')) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(': heartbeat\n\n'));
+          },
+        });
+        return Promise.resolve(
+          new Response(stream, { status: 200, headers: { 'Content-Type': 'text/event-stream' } }),
+        );
+      }
+      if (url.endsWith('/commands')) {
+        if (sessionCount === 1) {
+          return Promise.resolve(new Response('Not found', { status: 404 }));
+        }
+        return Promise.resolve(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+      }
+        return Promise.resolve(new Response('Not found', { status: 404 }));
+      },
+    );
+
+    globalThis.fetch = mockFetch;
+    try {
+      await useSwarmStore.getState().initSession('demo', 'cloudburst');
+      expect(useSwarmStore.getState().usingMock).toBe(false);
+      expect(useSwarmStore.getState().sessionId).toBe('live-s1');
+
+      // 404 on /commands triggers automatic session recreation (live-s2)
+      await useSwarmStore.getState().sendCommand({ type: 'pause' });
+      expect(useSwarmStore.getState().sessionId).toBe('live-s2');
+      expect(calls).toContain('GET /api/config');
+      expect(calls).toContain('POST /api/sessions');
+      expect(calls).toContain('GET /api/budget');
+      expect(calls).toContain('GET /api/sessions/live-s1/stream');
+      expect(calls).toContain('POST /api/sessions/live-s1/commands');
+    } finally {
+      useSwarmStore.getState().cleanup();
+      globalThis.fetch = originalFetch;
+    }
   });
 });
