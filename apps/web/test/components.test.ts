@@ -147,8 +147,8 @@ describe('AEGIS SWARM Web UI & Mock SSE integration', () => {
       createElement(HeaderBar, { mode: 'live', onModeChange: () => {} }),
     );
     expect(html).toContain('aria-pressed="true">/live</button>');
-    expect(html).toContain('aria-label="Play simulation"');
-    expect(html).toContain('disabled=""');
+    expect(html).not.toContain('aria-label="Play simulation"');
+    expect(html).toContain('Real-time 1× Telemetry');
     expect(html).toContain('Real Open-Meteo');
   });
 

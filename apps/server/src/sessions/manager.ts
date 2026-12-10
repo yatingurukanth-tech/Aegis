@@ -672,29 +672,13 @@ export class SessionManager {
       ]);
       const obsMap: Record<string, WeatherCellObs> = {};
       for (const cell of cells) {
-        obsMap[cell.cellId] = {
-          cellId: cell.cellId,
-          rainMmH: cell.rainMmH,
-          rainNext3hMm: cell.rainNext3hMm,
-          rain24hMm: cell.rain24hMm,
-          windKph: cell.windKph,
-          rainTrend: cell.rainTrend,
-          observedAt: cell.observedAt,
-        };
+        obsMap[cell.cellId] = cell;
       }
       const primaryStation = riverStations[0] ?? null;
       session.world = applyWorldAction(session.world, {
         type: 'upsert_weather',
         obs: obsMap,
-        riverObs: primaryStation
-          ? {
-              stationId: primaryStation.stationId,
-              dischargeM3s: primaryStation.dischargeM3s,
-              baselineMedianM3s: primaryStation.baselineMedianM3s,
-              dischargeRatio: primaryStation.dischargeRatio,
-              observedAt: primaryStation.observedAt,
-            }
-          : null,
+        riverObs: primaryStation,
       });
       session.bus.emit({
         agent: 'sentinel',
@@ -702,6 +686,7 @@ export class SessionManager {
         summary: 'Live Open-Meteo Hyderabad weather & GloFAS river updated',
         payload: { cells: cells.length, stale: cells.some((c) => c.stale) },
       });
+      this.pushSseFrame(session, 'snapshot', session.world);
     } catch (err) {
       this.logger?.warn('live.weather.poll_failed', {
         sessionId: session.id,

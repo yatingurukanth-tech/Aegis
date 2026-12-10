@@ -1,6 +1,7 @@
 import type {
   BudgetSnapshot,
   LatLng,
+  RiverObs,
   RoutePlan,
   SituationBrief,
   WeatherCellObs,
@@ -101,6 +102,13 @@ export function normalizeWorldSnapshot(
       const loc =
         (meta?.['loc'] as WeatherCellObs['loc'] | undefined) ??
         (obs['loc'] as WeatherCellObs['loc'] | undefined) ?? { lat: 17.385, lng: 78.4867 };
+      const hourlyRainMm = Array.isArray(obs['hourlyRainMm'])
+        ? (obs['hourlyRainMm'] as number[])
+        : Array.isArray(obs['hourlyForecast'])
+          ? (obs['hourlyForecast'] as Array<Record<string, unknown>>).map((h) =>
+              typeof h['rainMmH'] === 'number' ? h['rainMmH'] : 0,
+            )
+          : undefined;
       return {
         cellId,
         name:
@@ -110,9 +118,7 @@ export function normalizeWorldSnapshot(
         loc,
         rainMmH: typeof obs['rainMmH'] === 'number' ? obs['rainMmH'] : 0,
         windKph: typeof obs['windKph'] === 'number' ? obs['windKph'] : 0,
-        ...(Array.isArray(obs['hourlyRainMm'])
-          ? { hourlyRainMm: obs['hourlyRainMm'] as number[] }
-          : {}),
+        ...(hourlyRainMm && hourlyRainMm.length > 0 ? { hourlyRainMm } : {}),
         ...(typeof obs['stale'] === 'boolean' ? { stale: obs['stale'] } : {}),
       };
     });
@@ -141,6 +147,24 @@ export function normalizeWorldSnapshot(
       ? (rec['budget'] as BudgetSnapshot)
       : fallbackBudget;
 
+  let riverObs: RiverObs | null = (rec['riverObs'] as RiverObs | null | undefined) ?? null;
+  if (riverObs && typeof riverObs === 'object') {
+    const rRec = riverObs as unknown as Record<string, unknown>;
+    if (!Array.isArray(rRec['dailyRatios']) && Array.isArray(rRec['dailySeries'])) {
+      const baseline =
+        typeof rRec['baselineMedianM3s'] === 'number' && rRec['baselineMedianM3s'] > 0
+          ? rRec['baselineMedianM3s']
+          : 18.5;
+      const dailyRatios = (rRec['dailySeries'] as Array<Record<string, unknown>>).map((d) =>
+        typeof d['dischargeM3s'] === 'number' ? Number((d['dischargeM3s'] / baseline).toFixed(2)) : 0,
+      );
+      riverObs = {
+        ...riverObs,
+        dailyRatios,
+      };
+    }
+  }
+
   return {
     ...(raw as WorldSnapshot),
     scenarioId: typeof rec['scenarioId'] === 'string' ? rec['scenarioId'] : 'cloudburst',
@@ -149,6 +173,7 @@ export function normalizeWorldSnapshot(
     vehicles,
     routes,
     weatherCells,
+    riverObs,
     brief: normalizeSituationBrief(rec['brief'], simTime),
     budget,
   };

@@ -120,8 +120,9 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
             flexWrap: 'wrap',
           }}
         >
-          <span
+          <h1
             style={{
+              margin: 0,
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.4rem',
@@ -133,7 +134,7 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
           >
             <IconShield size={18} />
             AEGIS SWARM
-          </span>
+          </h1>
           <span className={`badge ${connBadgeClass}`} aria-live="polite">
             {connIcon}
             <span>{connLabel}</span>
@@ -176,84 +177,84 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
             </button>
           </div>
 
-          <label
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              fontSize: '0.78rem',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <span>Scenario</span>
-            <select
-              aria-label="Scenario"
-              value={scenarioId}
-              disabled={isLive}
-              onChange={handleScenarioChange}
-              style={{
-                minBlockSize: '26px',
-                padding: '0.15rem 0.45rem',
-                fontFamily: 'inherit',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                color: 'var(--text-primary)',
-                background: 'var(--bg-elevated)',
-                border: '1px solid var(--border-strong)',
-                borderRadius: 'var(--radius-sm)',
-                opacity: isLive ? 0.55 : 1,
-                cursor: isLive ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <option value="cloudburst">cloudburst</option>
-              <option value="archive-replay">archive-replay</option>
-            </select>
-          </label>
-
-          <div
-            role="group"
-            aria-label="Demo playback controls"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-          >
-            <button
-              type="button"
-              className={`btn btn-sm ${running && !isLive ? 'btn-primary' : ''}`}
-              disabled={isLive}
-              aria-label={running ? 'Pause simulation' : 'Play simulation'}
-              onClick={() => {
-                void sendCommand({ type: running ? 'pause' : 'resume' });
-              }}
-            >
-              {running ? <IconPause size={13} /> : <IconPlay size={13} />}
-              <span>{running ? 'Pause' : 'Play'}</span>
-            </button>
-
-            {SPEED_OPTIONS.map((spd) => (
-              <button
-                key={spd}
-                type="button"
-                className={`btn btn-sm ${currentSpeed === spd && !isLive ? 'btn-primary' : ''}`}
-                disabled={isLive}
-                aria-pressed={currentSpeed === spd}
-                onClick={() => {
-                  void sendCommand({ type: 'speed', speed: spd });
+          {!isLive ? (
+            <>
+              <label
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontSize: '0.78rem',
+                  color: 'var(--text-secondary)',
                 }}
               >
-                {spd}×
-              </button>
-            ))}
+                <span>Scenario</span>
+                <select
+                  aria-label="Scenario"
+                  value={scenarioId}
+                  onChange={handleScenarioChange}
+                  style={{
+                    minBlockSize: '26px',
+                    padding: '0.15rem 0.45rem',
+                    fontFamily: 'inherit',
+                    fontSize: '0.78rem',
+                    fontWeight: 600,
+                    color: 'var(--text-primary)',
+                    background: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-strong)',
+                    borderRadius: 'var(--radius-sm)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <option value="cloudburst">cloudburst</option>
+                </select>
+              </label>
 
-            <button
-              type="button"
-              className="btn btn-sm"
-              disabled={isLive}
-              onClick={() => {
-                void sendCommand({ type: 'reset' });
-              }}
-            >
-              Reset
-            </button>
-          </div>
+              <div
+                role="group"
+                aria-label="Demo playback controls"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+              >
+                <button
+                  type="button"
+                  className={`btn btn-sm ${running ? 'btn-primary' : ''}`}
+                  aria-label={running ? 'Pause simulation' : 'Play simulation'}
+                  onClick={() => {
+                    void sendCommand({ type: running ? 'pause' : 'resume' });
+                  }}
+                >
+                  {running ? <IconPause size={13} /> : <IconPlay size={13} />}
+                  <span>{running ? 'Pause' : 'Play'}</span>
+                </button>
+
+                {SPEED_OPTIONS.map((spd) => (
+                  <button
+                    key={spd}
+                    type="button"
+                    className={`btn btn-sm ${currentSpeed === spd ? 'btn-primary' : ''}`}
+                    aria-pressed={currentSpeed === spd}
+                    onClick={() => {
+                      void sendCommand({ type: 'speed', speed: spd });
+                    }}
+                  >
+                    {spd}×
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => {
+                    void sendCommand({ type: 'reset' });
+                  }}
+                >
+                  Reset
+                </button>
+              </div>
+            </>
+          ) : (
+            <span className="badge badge-info">Real-time 1× Telemetry</span>
+          )}
         </div>
 
         {/* Role, Overrides & Clef Budget Meter */}
@@ -359,8 +360,9 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
         >
           <IconAlert size={13} />
           <span>
-            Simulated fleet, stock &amp; demo storm · Real Open-Meteo weather &amp;
-            GloFAS river data in Live · Illustrative flood zones
+            {isLive
+              ? 'Real Open-Meteo weather & GloFAS river data · Simulated fleet & stock · Illustrative flood zones'
+              : 'Simulated fleet, stock & demo storm · Real Open-Meteo weather & GloFAS river data in Live · Illustrative flood zones'}
           </span>
         </div>
 
@@ -384,7 +386,11 @@ export function HeaderBar({ mode, onModeChange }: HeaderBarProps) {
             Providers:
           </span>
           {PROVIDER_LEGEND.map((p) => (
-            <span key={p.id} className={`badge ${p.badgeClass}`.trim()}>
+            <span
+              key={p.id}
+              className={`badge ${p.badgeClass}`.trim()}
+              style={{ borderRadius: 'var(--radius-sm)', fontWeight: 500, opacity: 0.9 }}
+            >
               {p.label}
             </span>
           ))}

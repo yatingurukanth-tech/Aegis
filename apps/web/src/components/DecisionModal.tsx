@@ -222,9 +222,17 @@ export function DecisionModal() {
                 <dt style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>Purpose</dt>
                 <dd style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>{decision.purpose}</dd>
               </div>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <dt style={{ color: 'var(--text-muted)', fontSize: '0.72rem' }}>State Hash</dt>
-                <dd style={{ margin: 0, fontFamily: 'var(--font-mono)' }}>
+                <dd
+                  style={{
+                    margin: 0,
+                    fontFamily: 'var(--font-mono)',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-all',
+                    fontSize: '0.74rem',
+                  }}
+                >
                   {decision.stateHash ?? 'N/A'}
                 </dd>
               </div>

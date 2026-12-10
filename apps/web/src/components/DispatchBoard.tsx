@@ -451,7 +451,7 @@ export function DispatchBoard() {
                         : '—';
                       return (
                         <tr key={v.id}>
-                          <th scope="row">{v.id}</th>
+                          <th scope="row" style={{ whiteSpace: 'nowrap' }}>{v.id}</th>
                           <td>{v.type}</td>
                           <td>
                             <VehicleStateBadge state={v.state} />
@@ -582,7 +582,7 @@ export function DispatchBoard() {
                     <th scope="col">Order</th>
                     <th scope="col">Request</th>
                     <th scope="col">Split Lines</th>
-                    <th scope="col">Hydrogen Rationale</th>
+                    <th scope="col">Supply Rationale</th>
                   </tr>
                 </thead>
                 <tbody>

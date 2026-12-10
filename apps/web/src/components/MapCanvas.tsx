@@ -681,29 +681,33 @@ export function MapCanvas() {
                       strokeWidth={selected ? 3 : 1.75}
                       strokeDasharray={selected ? undefined : style.dash}
                     />
-                    <text
-                      x={centerPt.x}
-                      y={centerPt.y - 4}
-                      textAnchor="middle"
-                      fill="#f3f6fc"
-                      fontSize={10}
-                      fontWeight={700}
-                      style={{ pointerEvents: 'none' }}
-                    >
-                      {zone.name}
-                    </text>
-                    <text
-                      x={centerPt.x}
-                      y={centerPt.y + 9}
-                      textAnchor="middle"
-                      fill={style.stroke}
-                      fontSize={9}
-                      fontWeight={700}
-                      fontFamily="var(--font-mono)"
-                      style={{ pointerEvents: 'none' }}
-                    >
-                      {style.label}
-                    </text>
+                    {(selected || danger >= 2 || zoom >= 1.35) && (
+                      <>
+                        <text
+                          x={centerPt.x}
+                          y={centerPt.y - 4}
+                          textAnchor="middle"
+                          fill="#f3f6fc"
+                          fontSize={10}
+                          fontWeight={700}
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {zone.name}
+                        </text>
+                        <text
+                          x={centerPt.x}
+                          y={centerPt.y + 9}
+                          textAnchor="middle"
+                          fill={style.stroke}
+                          fontSize={9}
+                          fontWeight={700}
+                          fontFamily="var(--font-mono)"
+                          style={{ pointerEvents: 'none' }}
+                        >
+                          {style.label}
+                        </text>
+                      </>
+                    )}
                   </g>
                 );
               })}

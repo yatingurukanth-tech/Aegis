@@ -158,6 +158,7 @@ export function TimelinePanel() {
                   setSelectedZoneId(e.target.value);
                 }}
                 style={{
+                  maxWidth: '170px',
                   background: 'var(--bg-inset)',
                   color: 'var(--text-primary)',
                   border: '1px solid var(--border-strong)',
@@ -285,7 +286,8 @@ export function TimelinePanel() {
                           fontFamily: 'var(--font-mono)',
                           fontSize: '0.74rem',
                           color: 'var(--text-muted)',
-                          minInlineSize: '4.5rem',
+                          minInlineSize: '3.75rem',
+                          flexShrink: 0,
                         }}
                       >
                         {formatSimTime(evt.simTime)}
@@ -296,11 +298,20 @@ export function TimelinePanel() {
                           fontFamily: 'var(--font-mono)',
                           fontSize: '0.74rem',
                           color: 'var(--text-secondary)',
+                          overflowWrap: 'anywhere',
                         }}
                       >
                         {evt.type}
                       </span>
-                      <span style={{ flex: 1, textAlign: 'start', color: 'var(--text-primary)' }}>
+                      <span
+                        style={{
+                          flex: '1 1 180px',
+                          minWidth: 0,
+                          textAlign: 'start',
+                          color: 'var(--text-primary)',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
                         {evt.summary}
                       </span>
                       {hasDecision ? (
@@ -310,7 +321,7 @@ export function TimelinePanel() {
                   );
 
                   return (
-                    <li key={evt.id}>
+                    <li key={evt.id} style={{ minWidth: 0, maxWidth: '100%' }}>
                       {hasDecision ? (
                         <button
                           type="button"
@@ -319,9 +330,12 @@ export function TimelinePanel() {
                           }}
                           style={{
                             width: '100%',
+                            maxWidth: '100%',
+                            minWidth: 0,
                             display: 'flex',
+                            flexWrap: 'wrap',
                             alignItems: 'center',
-                            gap: '0.5rem',
+                            gap: '0.4rem',
                             padding: '0.35rem 0.55rem',
                             background: 'var(--bg-inset)',
                             border: '1px solid var(--border-subtle)',
@@ -337,9 +351,13 @@ export function TimelinePanel() {
                       ) : (
                         <div
                           style={{
+                            width: '100%',
+                            maxWidth: '100%',
+                            minWidth: 0,
                             display: 'flex',
+                            flexWrap: 'wrap',
                             alignItems: 'center',
-                            gap: '0.5rem',
+                            gap: '0.4rem',
                             padding: '0.35rem 0.55rem',
                             background: 'var(--bg-inset)',
                             border: '1px solid var(--border-subtle)',
