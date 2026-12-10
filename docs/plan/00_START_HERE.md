@@ -4,16 +4,17 @@ Autonomous Emergency Response & Supply Chain Logistics Swarm · Hyderabad · Pro
 
 Facts marked ✅ were checked against official docs on 10 Dec 2026. ⚠️ = general knowledge, verify.
 
-## Files (put all in `docs/plan/`, and `AGENTS.md` at repo root)
+## Files (`docs/plan/`, plus `AGENTS.md` at repo root)
 
-| File                                        | Purpose                                                        |
-| ------------------------------------------- | -------------------------------------------------------------- |
-| `00_START_HERE.md`                          | Verdicts, critique, free-stack audit, how to drive Antigravity |
-| `01_PROJECT_BIBLE.md`                       | Full architecture, data model, API, UX, security               |
-| `02_CLEF_DECISION_SPEC.md`                  | Clef integration (the core): models, questions, ladder, budget |
-| `03_PHASES_01-25.md` / `04_PHASES_26-50.md` | The 50 ordered phases                                          |
-| `05_SUBMISSION_PLAYBOOK.md`                 | Repo rules, LinkedIn post, attempt strategy                    |
-| `AGENTS.md`                                 | Root rules file Antigravity auto-reads                         |
+| File                        | Purpose                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `00_START_HERE.md`          | Verdicts, critique, free-stack audit, how to drive multi-worktree agents                                      |
+| `01_PROJECT_BIBLE.md`       | Full architecture, data model, API, UX, security                                                              |
+| `02_CLEF_DECISION_SPEC.md`  | Clef integration (the core): models, questions, ladder, budget                                                |
+| `03_PHASES_01-25.md`        | **Compressed Phases M1–M7** (Foundation, CORE pure domain & 4 agents, SERVER infra/providers/Decision Engine) |
+| `04_PHASES_26-50.md`        | **Compressed Phases M8–M14** (Server integration, WEB UI, Eval, Gate, Cloud Run deploy & submission)          |
+| `05_SUBMISSION_PLAYBOOK.md` | Repo rules, LinkedIn post, attempt strategy                                                                   |
+| `AGENTS.md`                 | Root rules file Antigravity auto-reads                                                                        |
 
 ## Verdicts on your questions
 
@@ -36,9 +37,8 @@ Facts marked ✅ were checked against official docs on 10 Dec 2026. ⚠️ = gen
 5. **Live mode will look empty.** Fix: telemetry panels, 48h outlook, river discharge ratios, "all clear / standby" state, a labelled readiness drill, and a banner explaining it.
 6. **"Fake" demo must be labelled** as a scripted scenario. Never present simulated trucks/inventory as real. Live mode = real weather only; fleet/stock are simulated and say so.
 7. **Open-Meteo rate-limits by IP and Cloud Run IPs are shared** ✅ → server-side cache (10 min), never call from the browser.
-8. **The real risk is time**, not ideas. The build window is a few hours. Deploy a skeleton in the first 20 minutes; cut lines are in the phase files.
+8. **The real risk is time**, not ideas. The 50 micro-phases are compressed into **14 parallel Mega-Phases (M1–M14)** so 4 isolated worktrees + internal subagents finish in ~60–90 minutes.
 9. **Pre-written code**: check with organizers whether coding before kickoff is allowed. Do accounts/keys/reading beforehand; code in the window (git timestamps are visible).
-10. Your PDF says 8 December and today is 10 December: confirm your actual build date/window.
 
 ## Free / no-card audit
 
@@ -53,21 +53,18 @@ Facts marked ✅ were checked against official docs on 10 Dec 2026. ⚠️ = gen
 | **Cloud Run / Cloud Build / Artifact Registry** | hosting                      | **⚠️ Project must have billing enabled** ✅               | 2M req/month free; ask organizers about credits                                                            |
 | Secret Manager                                  | secrets                      | needs billing-enabled project                             | tiny free tier ⚠️                                                                                          |
 
-Cloud Run is the one unavoidable billing item (mandated by the briefing). Mitigate: `--max-instances 2`, budget alert at the lowest amount, use organizer credits if offered.
+## Driving Antigravity (Compressed 14-Phase Multi-Worktree Flow)
 
-## Pre-kickoff checklist (no code)
-
-Cloudflare account + Account ID + API token with Workers AI permission · AI Studio key · Maps demo key + which APIs it enables · empty public GitHub repo `aegis-swarm` (only `main`) · GCP project (billing/credits), use Cloud Shell for deploy · Antigravity installed and signed in.
-
-## Driving Antigravity
-
-1. Open Agent Manager → Open Workspace → new folder → `git init -b main`.
-2. Copy `AGENTS.md` to repo root, other files to `docs/plan/`.
-3. Planning Mode kickoff prompt (paste): _"Read AGENTS.md and docs/plan/00–05. Execute phases in order from 03/04. Phases 1–5 serially. After Phase 5 fan out into three parallel agents: CORE (phases 6–12, then 21–25), SERVER (13–20, 26–28), WEB (29–38 against mock SSE). Each agent owns only its directories. Run tests after every phase, commit to main only, never create remote branches. Stop and report at each Acceptance block."_
+1. Detached worktrees under `../hackathon-wt/{core,server,web,ops}` (`npm run wt:setup`), single branch `main` only.
+2. **M1** (Keys, Bootstrap, Schemas, Skeleton — mostly done/in-flight), then **4 parallel chats** in their worktrees fanning out subagents inside each phase:
+   - **CORE:** **M2** (Geo+World+Rules+Bus) → **M3** (Data+Inventory+Motion+Cloudburst) → **M4** (all 4 agents)
+   - **SERVER:** **M5** (Infra+Budget+Hydrogen) → **M6** (Open-Meteo+Clef+Gemini+Routing) → **M7** (Decision Engine) → **M8** (SessionManager+Hono+SSE+Security+Firestore)
+   - **WEB:** **M9** (Shell+Store+All UI Panels) → **M10** (Live backend wiring+Responsive+A11y)
+   - **CORE+SERVER join:** **M11** (Golden eval+Recorded Clef+Cloudburst integration test)
+   - **OPS:** **M12** (Docs+CI+Gate+Docker smoke) → **M13** (Cloud Run deploy+Smoke) → **M14** (Attempt 1/2 submission)
+3. Each chat pulls peer commits via `npm run wt:sync` and commits/pushes via `npm run agent:push -- --agent <role> --msg "..." --scoped`.
 4. Read official docs, not memory: `developers.cloudflare.com/workers-ai/llms.txt`, `aistudio.google.com/llms.txt`.
 
-## Time plan (% of build window) and cut lines
+## Fast Cut Order (if behind at minute 50)
 
-0–10% P1–5 (deployed skeleton) · 10–55% parallel tracks · 55–75% integration/hardening · 75–80% **Attempt 1** · 80–95% fix weakest · 95% Attempt 2 only if clearly better.
-**MVP must-haves:** P1–15, 17, 20–27, 29–31, 33–35, 38, 44, 46–49.
-**Cut first:** 45, 32, 41, 36, 16, 40-replay-scenario, 28.
+Cut in this order without harming MVP: `archive-replay` → `P45` report export → `P32` SVG sparklines → `P36` Decision modal → `P41` extra perf pass → `P16` Gemini Decision 1 → `P28` Firestore (`MemoryStore` fallback stays green).
